@@ -50,8 +50,10 @@ Open the Makefile located at:
 
 If needed, update the path to TENSORFLOW_ROOT:
 
+```make
 # Root directory of TensorFlow
 TENSORFLOW_ROOT := ../tflite-micro/
+```
 
 This adjustment is only necessary if the current path is incorrect
 

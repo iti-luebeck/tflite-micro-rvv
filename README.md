@@ -1,111 +1,197 @@
-<!--ts-->
-   * [TensorFlow Lite for Microcontrollers](#tensorflow-lite-for-microcontrollers)
-   * [Build Status](#build-status)
-      * [Official Builds](#official-builds)
-      * [Community Supported TFLM Examples](#community-supported-tflm-examples)
-      * [Community Supported Kernels and Unit Tests](#community-supported-kernels-and-unit-tests)
-   * [Contributing](#contributing)
-   * [Getting Help](#getting-help)
-   * [Additional Documentation](#additional-documentation)
-   * [RFCs](#rfcs)
+# MLPerf Tiny Benchmark for RISC-V MCUs
 
-<!-- Added by: advaitjain, at: Mon 04 Oct 2021 11:23:57 AM PDT -->
+This project implements the MLPerf Tiny Benchmark specifically for RISC-V microcontrollers (MCUs). It is located in the `examples` folder of the [TensorFlow Lite Micro (TFLite Micro)](https://github.com/tensorflow/tflite-micro) repository and serves as a foundation for benchmarking machine learning models on resource-constrained devices.
 
-<!--te-->
+## Overview
 
-# TensorFlow Lite for Microcontrollers
+### Ready-to-Use Repository
 
-TensorFlow Lite for Microcontrollers is a port of TensorFlow Lite designed to
-run machine learning models on DSPs, microcontrollers and other devices with
-limited memory.
+This repository is pre-configured and ready to use as is. The steps described below serve as a detailed guide on how to set up and configure the repository from scratch if needed. Please refer to the "Important Note" section for the correct usage of the model name when running the benchmark.
 
-Additional Links:
- * [Tensorflow github repository](https://github.com/tensorflow/tensorflow/)
- * [TFLM at tensorflow.org](https://www.tensorflow.org/lite/microcontrollers)
+### Important Note
 
-# Build Status
+In this repository, the `model_directory` and the name of the model are set to `mlperf_tiny_riscv`. Please ensure consistency when referencing these names throughout the setup and build process.
 
- * [GitHub Status](https://www.githubstatus.com/)
+MLPerf Tiny is a benchmark designed for machine learning on embedded systems. This repository extends the MLPerf Tiny Benchmark for execution on RISC-V MCUs using the TFLite Micro framework.
 
-## Official Builds
+### Key Features
+- Customization of the benchmark for RISC-V architectures.
+- Utilization of [TFLite Micro](https://github.com/tensorflow/tflite-micro) for machine learning on embedded systems.
+- Compatibility with Spike (the RISC-V simulator) and the RISC-V Proxy Kernel and Boot Loader.
 
-Build Type       |    Status     |
------------      | --------------|
-CI (Linux)       | [![CI](https://github.com/tensorflow/tflite-micro/actions/workflows/run_ci.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/run_ci.yml) |
-Code Sync        | [![Sync from Upstream TF](https://github.com/tensorflow/tflite-micro/actions/workflows/sync.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/sync.yml) |
+## Prerequisites
 
+Ensure the following tools and dependencies are installed:
 
-## Community Supported TFLM Examples
-This table captures platforms that TFLM has been ported to. Please see
-[New Platform Support](tensorflow/lite/micro/docs/new_platform_support.md) for
-additional documentation.
+- [RISC-V Toolchain](https://github.com/riscv/riscv-gnu-toolchain)
+- [TensorFlow Lite Micro](https://github.com/tensorflow/tflite-micro)
+- [Spike (RISC-V Simulator)](https://github.com/riscv-software-src/riscv-isa-sim)
+- [RISC-V Proxy Kernel and Boot Loader](https://github.com/riscv-software-src/riscv-pk)
 
-Platform      |    Status     |
------------     | --------------|
-Arduino         | [![Arduino](https://github.com/tensorflow/tflite-micro-arduino-examples/actions/workflows/ci.yml/badge.svg)](https://github.com/tensorflow/tflite-micro-arduino-examples/actions/workflows/ci.yml) [![Antmicro](https://github.com/antmicro/tensorflow-arduino-examples/actions/workflows/test_examples.yml/badge.svg)](https://github.com/antmicro/tensorflow-arduino-examples/actions/workflows/test_examples.yml) |
-[Coral Dev Board Micro](https://coral.ai/products/dev-board-micro) | [TFLM + EdgeTPU Examples for Coral Dev Board Micro](https://github.com/google-coral/coralmicro) |
-Espressif Systems Dev Boards  | [![ESP Dev Boards](https://github.com/espressif/tflite-micro-esp-examples/actions/workflows/ci.yml/badge.svg)](https://github.com/espressif/tflite-micro-esp-examples/actions/workflows/ci.yml) |
-Renesas Boards | [TFLM Examples for Renesas Boards](https://github.com/renesas/tflite-micro-renesas) |
-Silicon Labs Dev Kits        | [TFLM Examples for Silicon Labs Dev Kits](https://github.com/SiliconLabs/tflite-micro-efr32-examples)
-Sparkfun Edge   | [![Sparkfun Edge](https://github.com/advaitjain/tflite-micro-sparkfun-edge-examples/actions/workflows/ci.yml/badge.svg?event=schedule)](https://github.com/advaitjain/tflite-micro-sparkfun-edge-examples/actions/workflows/ci.yml)
-Texas Instruments Dev Boards | [![Texas Instruments Dev Boards](https://github.com/TexasInstruments/tensorflow-lite-micro-examples/actions/workflows/ci.yml/badge.svg?event=status)](https://github.com/TexasInstruments/tensorflow-lite-micro-examples/actions/workflows/ci.yml)
+## Installation
 
+### Clone the Repository
 
-## Community Supported Kernels and Unit Tests
-This is a list of targets that have optimized kernel implementations and/or run
-the TFLM unit tests using software emulation or instruction set simulators.
+```bash
+# Clone the TFLite Micro repository
+$ git clone https://github.com/tensorflow/tflite-micro.git
 
-Build Type      |    Status     |
------------     | --------------|
-Cortex-M        | [![Cortex-M](https://github.com/tensorflow/tflite-micro/actions/workflows/cortex_m.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/cortex_m.yml) |
-Hexagon         | [![Hexagon](https://github.com/tensorflow/tflite-micro/actions/workflows/run_hexagon.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/run_hexagon.yml) |
-RISC-V          | [![RISC-V](https://github.com/tensorflow/tflite-micro/actions/workflows/riscv.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/riscv.yml) |
-Xtensa          | [![Xtensa](https://github.com/tensorflow/tflite-micro/actions/workflows/run_xtensa.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/run_xtensa.yml) |
-Generate Integration Test          | [![Generate Integration Test](https://github.com/tensorflow/tflite-micro/actions/workflows/generate_integration_tests.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/generate_integration_tests.yml) |
+# Navigate to the repository and copy the benchmark files
+$ cd tflite-micro
+$ cp -r <path-to-this-repo> examples/mlperf_tiny_riscv
+```
 
+### Install Dependencies
 
-# Contributing
-See our [contribution documentation](CONTRIBUTING.md).
+Follow the installation guides in the respective repositories to set up the RISC-V Toolchain and Spike Simulator:
+- [RISC-V Toolchain Installation](https://github.com/riscv/riscv-gnu-toolchain#installation)
+- [Spike Simulator Installation](https://github.com/riscv-software-src/riscv-isa-sim#installation)
+- [RISC-V Proxy Kernel Installation](https://github.com/riscv-software-src/riscv-pk)
 
-# Getting Help
+## Model Preparation and Integration
 
-A [Github issue](https://github.com/tensorflow/tflite-micro/issues/new/choose)
-should be the primary method of getting in touch with the TensorFlow Lite Micro
-(TFLM) team.
+### 1. Creating the **.tflite** File
 
-The following resources may also be useful:
+To generate the `.tflite` file, use an appropriate script or notebook, such as a Jupyter notebook, or use a pre-trained model. Save the file in the model directory at:
 
-1.  SIG Micro [email group](https://groups.google.com/a/tensorflow.org/g/micro)
-    and
-    [monthly meetings](http://doc/1YHq9rmhrOUdcZnrEnVCWvd87s2wQbq4z17HbeRl-DBc).
+```
+../tflite-micro/tensorflow/lite/micro/examples/<model_directory>
+```
 
-1.  SIG Micro [gitter chat room](https://gitter.im/tensorflow/sig-micro).
+### 2. Convert the **.tflite** File to a C Array with xxd
 
-1. For questions that are not specific to TFLM, please consult the broader TensorFlow project, e.g.:
-   * Create a topic on the [TensorFlow Discourse forum](https://discuss.tensorflow.org)
-   * Send an email to the [TensorFlow Lite mailing list](https://groups.google.com/a/tensorflow.org/g/tflite)
-   * Create a [TensorFlow issue](https://github.com/tensorflow/tensorflow/issues/new/choose)
-   * Create a [Model Optimization Toolkit](https://github.com/tensorflow/model-optimization) issue
+The `.tflite` file must be converted into a C array using the `xxd` tool:
 
-# Additional Documentation
+```bash
+xxd -i <name>.tflite > <name>_data.cc
+```
 
- * [Continuous Integration](docs/continuous_integration.md)
- * [Benchmarks](tensorflow/lite/micro/benchmarks/README.md)
- * [Profiling](tensorflow/lite/micro/docs/profiling.md)
- * [Memory Management](tensorflow/lite/micro/docs/memory_management.md)
- * [Logging](tensorflow/lite/micro/docs/logging.md)
- * [Porting Reference Kernels from TfLite to TFLM](tensorflow/lite/micro/docs/porting_reference_ops.md)
- * [Optimized Kernel Implementations](tensorflow/lite/micro/docs/optimized_kernel_implementations.md)
- * [New Platform Support](tensorflow/lite/micro/docs/new_platform_support.md)
- * Platform/IP support
-   * [Arm IP support](tensorflow/lite/micro/docs/arm.md)
- * [Software Emulation with Renode](tensorflow/lite/micro/docs/renode.md)
- * [Software Emulation with QEMU](tensorflow/lite/micro/docs/qemu.md)
- * [Python Dev Guide](docs/python.md)
- * [Automatically Generated Files](docs/automatically_generated_files.md)
- * [Python Interpreter Guide](python/tflite_micro/README.md)
+**Note**: Save the resulting file at:
 
-# RFCs
+```
+../tflite-micro/tensorflow/lite/micro/examples/<model_directory>/<name>_data.cc
+```
 
-1. [Pre-allocated tensors](tensorflow/lite/micro/docs/rfc/001_preallocated_tensors.md)
-1. [TensorFlow Lite for Microcontrollers Port of 16x8 Quantized Operators](tensorflow/lite/micro/docs/rfc/002_16x8_quantization_port.md)
+### 3. Create the Corresponding Header File
+
+Create a header file with the following content:
+
+```c
+#ifndef <NAME>_DATA_H_
+#define <NAME>_DATA_H_
+
+extern const unsigned char <name>_tflite[];
+extern const unsigned int <name>_tflite_len;
+
+#endif  // <NAME>_DATA_H_
+```
+
+**Note**: Save the header file at:
+
+```
+../tflite-micro/tensorflow/lite/micro/examples/<model_directory>/<name>_data.h
+```
+
+## Build Instructions
+
+### Modify the Makefile
+
+Open the Makefile located at:
+
+```
+../tflite-micro/tensorflow/lite/micro/tools/make/Makefile
+```
+
+If needed, update the path to `TENSORFLOW_ROOT`:
+
+```make
+# Root directory of TensorFlow
+TENSORFLOW_ROOT := ../tflite-micro/
+```
+
+This adjustment is only necessary if the current path is incorrect.
+
+### RISC-V (RV64) Simulator Makefile Adjustments
+
+Locate the file at:
+
+```
+../tflite-micro/tensorflow/lite/micro/tools/make/targets/riscv_isa_sim_makefile.inc
+```
+
+Modify `TARGET_ARCH`, `RISCV_ARCH`, and `RISCV_ABI` to ensure compatibility with the 64-bit toolchain.
+
+### Makefile.inc for the Model
+
+Locate the file at:
+
+```
+../tflite-micro/tensorflow/lite/micro/examples/<model_directory>/Makefile.inc
+```
+
+In this file, specify the directories containing the source files, the generated C++ source file, the header file, and set the desired name for the final binary file.
+
+### The `main.cc` File
+
+This file contains the execution code for the model. For more details, please refer to the comments within the code.
+
+**Note**: The file can be found at:
+
+```
+../tflite-micro/tensorflow/lite/micro/examples/<model_directory>/main.cc
+```
+
+### Start Compilation
+
+Run the following command to start the compilation process (for faster execution, you can use the `-j$(nproc)` flag to parallelize the build process):
+
+```bash
+make -f ../tflite-micro/tensorflow/lite/micro/tools/make/Makefile TARGET=riscv_isa_sim <model_name>
+```
+
+- `TARGET=` specifies our RISC-V (RV64) architecture.
+- `<model_name>` is defined in `Makefile.inc` and must be used exactly as specified in the command.
+
+## Running the Benchmark
+
+### Run the Benchmark
+
+Run the executable using the Spike simulator. The compiled binary file will be located in `gen/riscv_isa_sim_x86_64_default_gcc/bin` after the build process. It is recommended to copy this binary file to the `examples` folder for easier access and organization.
+
+```bash
+spike pk <binary_file> Sample/<sample_file>.bin
+```
+
+### Available Commands
+
+#### Display Help
+
+```bash
+echo "help" > commands.txt | spike pk <binary_file> Sample/<sample_file>.bin < commands.txt
+```
+
+#### Perform Inference
+
+The `infer` command runs the benchmark with a specified number of iterations and warm-ups.
+
+```bash
+echo "infer <num_iterations> <num_warmups>" > commands.txt | spike pk <binary_file> Sample/<sample_file>.bin < commands.txt
+```
+
+Example:
+
+```bash
+echo "infer 1 0" > commands.txt | spike pk <binary_file> Sample/<sample_file>.bin < commands.txt
+```
+
+![Result of the infer command execution](docs/assets/infer_command_output.png)
+
+### Additional Notes
+
+- The `conv_pic2bin.py` script converts images into binary files so they can be read by the model.
+- Ensure Spike, PK, and the RISC-V GNU toolchain are compiled and fully operational before proceeding.
+
+## Known Limitation
+
+- UART control in Spike Simulator during runtime is not yet supported. As a result, you must use the `commands.txt` file as an intermediary to input commands.
+
