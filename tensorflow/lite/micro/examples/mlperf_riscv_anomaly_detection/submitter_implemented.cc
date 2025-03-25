@@ -36,7 +36,6 @@ in th_results is copied from the original in EEMBC.
 #include "util/perf_get_smodeinstructions.h"
 #include "ad/ad_model_data.h"
 #include "ad/ad_model_settings.h"
-#include "samples/input.h"
 
 #define INPUT_BIN_FILE "normal_id_01_00000000_hist_librosa.bin"
 

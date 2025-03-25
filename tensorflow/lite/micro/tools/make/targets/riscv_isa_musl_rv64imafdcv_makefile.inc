@@ -6,9 +6,15 @@ RISCV_ARCH := rv64imafdcv
 RISCV_ABI := lp64d
 RISCV_CODE_MODEL := medany
 
+# Set the optimized kernel directory for RISC-V vector extensions
+OPTIMIZED_KERNEL_DIR := riscv_vector
+
 # Allow additional flags on the command line for debugging.
 # Flag for the big core to compute the timestamp with rdcycle in submitter_implemented.cc
-RISCV_EXTRA_CFLAGS += -DBIG_CORE
+# Enable RISC-V vector extension
+RISCV_EXTRA_CFLAGS += \
+  -DBIG_CORE \
+  -D__riscv_vector
   
 #TARGET_DEFAULT_TOOLCHAIN_ROOT := $(DOWNLOADS_DIR)/riscv_toolchain/bin/
 TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv_musl/bin/
@@ -32,6 +38,8 @@ PLATFORM_FLAGS = \
 
 CXXFLAGS += $(PLATFORM_FLAGS) \
   -fpermissive \
+  -ftree-vectorize \
+  -funroll-loops \
   -fno-use-cxa-atexit \
   -DTF_LITE_USE_GLOBAL_MIN \
   -DTF_LITE_USE_GLOBAL_MAX

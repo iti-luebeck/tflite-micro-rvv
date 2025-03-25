@@ -122,7 +122,7 @@ void th_final_initialize(void) {
   static tflite::MicroMutableOpResolver<7> resolver;
 
   resolver.AddAdd();
-  resolver.AddFullyConnected();
+  resolver.AddFullyConnected();  
   resolver.AddConv2D();
   resolver.AddDepthwiseConv2D();
   resolver.AddReshape();
@@ -131,6 +131,12 @@ void th_final_initialize(void) {
   static tflite::MicroModelRunner<int8_t, int8_t, 7> model_runner(
       pretrainedResnet_quant_tflite, resolver, tensor_arena, kTensorArenaSize);
   runner = &model_runner;
+  // Print whether vector extensions are detected
+  #if defined(__riscv_vector)
+    th_printf("RISC-V Vector extensions detected\n");
+  #else
+    th_printf("RISC-V Vector extensions NOT detected\n");
+  #endif
 }
 void th_pre() {}
 void th_post() {}
@@ -190,32 +196,6 @@ void th_serialport_initialize(void) {
 //#endif
 }
 
-/*
-unsigned long th_timestamp(void) {
-# if EE_CFG_ENERGY_MODE==1
-  timestampPin = 0;
-  for (int i=0; i<100'000; ++i) {
-    asm("nop");
-  }
-  timestampPin = 1;
-
-  // Für den Energie-Modus könnte eine statische Zeit zurückgegeben werden
-  return 0;  // Keine präzise Zeit verfügbar im Energie-Modus
-#else
-  unsigned long microSeconds = 0ul;
-
-  // Verwende C++ std::chrono für präzise Zeitmessung
-  auto now = std::chrono::steady_clock::now().time_since_epoch();
-  microSeconds = (unsigned long)std::chrono::duration_cast<std::chrono::microseconds>(now).count();
-
-  // Ausgabe des Zeitstempels (kann optional entfernt werden)
-  th_printf(EE_MSG_TIMESTAMP, microSeconds);
-
-  return microSeconds;
-#endif
-}
-*/
-
 unsigned long th_timestamp(void) {
 # if EE_CFG_ENERGY_MODE==1
     timestampPin = 0;
@@ -268,4 +248,3 @@ void th_timestamp_initialize(void) {
      is set to "1" (so that we catch a falling edge) */
   th_timestamp();
 }
-
