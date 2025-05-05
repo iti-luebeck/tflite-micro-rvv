@@ -9,8 +9,15 @@ RISCV_CODE_MODEL := medany
 # Set the optimized kernel directory for RISC-V vector extensions
 OPTIMIZED_KERNEL_DIR := riscv_vector
 
+# Set the optimized kernel directory for RISC-V vector extensions
+OPTIMIZED_KERNEL_DIR := riscv_vector
+
 # Allow additional flags on the command line for debugging.
 # Flag for the big core to compute the timestamp with rdcycle in submitter_implemented.cc
+# Enable RISC-V vector extension
+RISCV_EXTRA_CFLAGS += \
+  -DBIG_CORE \
+  -D__riscv_vector
 # Enable RISC-V vector extension
 RISCV_EXTRA_CFLAGS += \
   -DBIG_CORE \
@@ -39,6 +46,7 @@ PLATFORM_FLAGS = \
 CXXFLAGS += $(PLATFORM_FLAGS) \
   -fpermissive \
   -ftree-vectorize \
+  -ftree-loop-vectorize \
   -funroll-loops \
   -fno-use-cxa-atexit \
   -DTF_LITE_USE_GLOBAL_MIN \

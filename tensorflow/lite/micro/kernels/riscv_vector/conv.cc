@@ -26,140 +26,225 @@ limitations under the License.
 
 #if defined(__riscv_vector)
 #include <riscv_vector.h>
+#include "tensorflow/lite/micro/kernels/riscv_vector/common.h"
+#include <algorithm>
 #endif
 
 namespace tflite {
-namespace {
-
-#if defined(__riscv_vector)
-inline void VectorizedConvPerChannel(
-    const ConvParams& params, const int32_t* output_multiplier,
-    const int32_t* output_shift, const RuntimeShape& input_shape,
-    const int8_t* input_data, const RuntimeShape& filter_shape,
-    const int8_t* filter_data, const RuntimeShape& bias_shape,
-    const int32_t* bias_data, const RuntimeShape& output_shape,
-    int8_t* output_data) {
-  // Get parameters.
-  const int32_t input_offset = params.input_offset;  // r = s(q - Z)
-  const int stride_width = params.stride_width;
-  const int stride_height = params.stride_height;
-  const int dilation_width_factor = params.dilation_width_factor;
-  const int dilation_height_factor = params.dilation_height_factor;
-  const int pad_width = params.padding_values.width;
-  const int pad_height = params.padding_values.height;
-  const int32_t output_offset = params.output_offset;
-
-  // Set min and max value of the output.
-  const int32_t output_activation_min = params.quantized_activation_min;
-  const int32_t output_activation_max = params.quantized_activation_max;
-
-  // Consistency check.
-  TFLITE_DCHECK_LE(output_activation_min, output_activation_max);
-  TFLITE_DCHECK_EQ(input_shape.DimensionsCount(), 4);
-  TFLITE_DCHECK_EQ(filter_shape.DimensionsCount(), 4);
-  TFLITE_DCHECK_EQ(output_shape.DimensionsCount(), 4);
-  const int batches = MatchingDim(input_shape, 0, output_shape, 0);
-  const int input_depth = input_shape.Dims(3);
-  const int output_depth = MatchingDim(filter_shape, 0, output_shape, 3);
-  if (bias_data) {
-    TFLITE_DCHECK_EQ(bias_shape.FlatSize(), output_depth);
-  }
-
-  // Check dimensions of the tensors.
-  const int input_height = input_shape.Dims(1);
-  const int input_width = input_shape.Dims(2);
-  const int filter_height = filter_shape.Dims(1);
-  const int filter_width = filter_shape.Dims(2);
-  const int filter_input_depth = filter_shape.Dims(3);
-  const int groups = input_depth / filter_input_depth;
-  TFLITE_DCHECK_NE(groups, 0);
-  TFLITE_DCHECK_EQ(input_depth % filter_input_depth, 0);
-  const int filters_per_group = output_depth / groups;
-  TFLITE_DCHECK_NE(filters_per_group, 0);
-  const int output_height = output_shape.Dims(1);
-  const int output_width = output_shape.Dims(2);
-  for (int batch = 0; batch < batches; ++batch) {
-    for (int out_y = 0; out_y < output_height; ++out_y) {
-      const int in_y_origin = (out_y * stride_height) - pad_height;
-      for (int out_x = 0; out_x < output_width; ++out_x) {
-        const int in_x_origin = (out_x * stride_width) - pad_width;
-        for (int out_channel = 0; out_channel < output_depth; ++out_channel) {
-          auto group = out_channel / filters_per_group;
-          int32_t acc = 0;
-          
-          for (int filter_y = 0; filter_y < filter_height; ++filter_y) {
-            const int in_y = in_y_origin + dilation_height_factor * filter_y;
-            for (int filter_x = 0; filter_x < filter_width; ++filter_x) {
-              const int in_x = in_x_origin + dilation_width_factor * filter_x;
-
-              // Zero padding by omitting the areas outside the image.
-              const bool is_point_inside_image =
-                  (in_x >= 0) && (in_x < input_width) && (in_y >= 0) &&
-                  (in_y < input_height);
-
-              if (!is_point_inside_image) {
-                continue;
-              }
-              
-              // RISC-V Vectorized version for loop
-              const int8_t* input_offset_ptr = input_data + 
-                  Offset(input_shape, batch, in_y, in_x, group * filter_input_depth);
-              const int8_t* filter_offset_ptr = filter_data + 
-                  Offset(filter_shape, out_channel, filter_y, filter_x, 0);
+  #if defined(__riscv_vector)
+  inline void VectorizedConvPerChannel(
+      const ConvParams& params,
+      const int32_t* output_multiplier,
+      const int32_t* output_shift,
+      const RuntimeShape& input_shape,
+      const int8_t* input_data,
+      const RuntimeShape& filter_shape,
+      const int8_t* filter_data,
+      const RuntimeShape& bias_shape,
+      const int32_t* bias_data,
+      const RuntimeShape& output_shape,
+      int8_t* output_data) {
+    // Get parameters
+    const int32_t input_offset = params.input_offset;
+    const int stride_width = params.stride_width;
+    const int stride_height = params.stride_height;
+    const int dilation_width_factor = params.dilation_width_factor;
+    const int dilation_height_factor = params.dilation_height_factor;
+    const int pad_width = params.padding_values.width;
+    const int pad_height = params.padding_values.height;
+    const int32_t output_offset = params.output_offset;
+    
+    // Set min and max value of the output
+    const int32_t output_activation_min = params.quantized_activation_min;
+    const int32_t output_activation_max = params.quantized_activation_max;
+    
+    // Consistency check
+    TFLITE_DCHECK_LE(output_activation_min, output_activation_max);
+    TFLITE_DCHECK_EQ(input_shape.DimensionsCount(), 4);
+    TFLITE_DCHECK_EQ(filter_shape.DimensionsCount(), 4);
+    TFLITE_DCHECK_EQ(output_shape.DimensionsCount(), 4);
+    
+    const int batches = MatchingDim(input_shape, 0, output_shape, 0);
+    const int input_depth = input_shape.Dims(3);
+    const int output_depth = MatchingDim(filter_shape, 0, output_shape, 3);
+    
+    if (bias_data) {
+      TFLITE_DCHECK_EQ(bias_shape.FlatSize(), output_depth);
+    }
+    
+    // Check dimensions of the tensors
+    const int input_height = input_shape.Dims(1);
+    const int input_width = input_shape.Dims(2);
+    const int filter_height = filter_shape.Dims(1);
+    const int filter_width = filter_shape.Dims(2);
+    const int filter_input_depth = filter_shape.Dims(3);
+    const int groups = input_depth / filter_input_depth;
+    TFLITE_DCHECK_NE(groups, 0);
+    TFLITE_DCHECK_EQ(input_depth % filter_input_depth, 0);
+    const int filters_per_group = output_depth / groups;
+    TFLITE_DCHECK_NE(filters_per_group, 0);
+    const int output_height = output_shape.Dims(1);
+    const int output_width = output_shape.Dims(2);
+    
+    // Calculate max length
+    const size_t vec_len = __riscv_vsetvl_e32m4(1024);
+    
+    const int output_tile_channels = std::min(output_depth, std::max(8,(int)vec_len));
+    const int output_tile_height = std::min(32, std::max(filter_height, 8));
+    const int output_tile_width = std::min(32, std::max(filter_width, 8));
+  
+    for (int batch = 0; batch < batches; ++batch) {
+      for (int out_y = 0; out_y < output_height; out_y += output_tile_height) {
+        const int out_y_end = std::min(out_y + output_tile_height, output_height);
+        for (int out_x = 0; out_x < output_width; out_x += output_tile_width) {
+          const int out_x_end = std::min(out_x + output_tile_width, output_width);
+          for (int out_c = 0; out_c < output_depth; out_c += output_tile_channels) {
+            const int oc_block = std::min(output_tile_channels, output_depth - out_c);
+            // VL for accumulator (32-bit)
+            const size_t vl = __riscv_vsetvl_e32m4(oc_block);
+            
+            // VL for loads (8-bit)
+            const size_t vl8 = __riscv_vsetvl_e8m1(oc_block);
+            
+            // Stride in bytes between output channels
+            const ptrdiff_t f_stride = filter_height * filter_width * filter_input_depth * sizeof(int8_t);
+  
+            for (int y = out_y; y < out_y_end; ++y) {
+              const int in_y0 = y * stride_height - pad_height;
+              for (int x = out_x; x < out_x_end; ++x) {
+                const int in_x0 = x * stride_width - pad_width;
+                // Load bias or zero
+                vint32m4_t v_acc;
+                if (bias_data) {
+                  v_acc = __riscv_vle32_v_i32m4(&bias_data[out_c], vl);
+                } else {
+                  v_acc = __riscv_vmv_v_x_i32m4(0, vl);
+                }
+  
+                // Pre-calculate filter ranges to avoid inner loop boundary checks
+                const int fy_start = std::max(0, (0 - in_y0 + dilation_height_factor - 1) / dilation_height_factor);
+                const int fy_end = std::min(filter_height, (input_height - in_y0 + dilation_height_factor - 1) / dilation_height_factor);
+                const int fx_start = std::max(0, (0 - in_x0 + dilation_width_factor - 1) / dilation_width_factor);
+                const int fx_end = std::min(filter_width, (input_width - in_x0 + dilation_width_factor - 1) / dilation_width_factor);
+  
+                // Iterate only over the filter window
+                for (int fy = fy_start; fy < fy_end; ++fy) {
+                  const int in_y = in_y0 + fy * dilation_height_factor;
+                  for (int fx = fx_start; fx < fx_end; ++fx) {
+                    const int in_x = in_x0 + fx * dilation_width_factor;
+                    const int group = out_c / filters_per_group;
+  
+                    // Process input channels unrolling
+                    int ic = 0;
+                    const int unroll = 8;
+  
+                    // Pre-calculate base input pointer position
+                    const int8_t* input_base = input_data + Offset(input_shape, batch, in_y, in_x, group * filter_input_depth);
+  
+                    for (; ic + unroll - 1 < filter_input_depth; ic += unroll) {
+                      const int32_t in_vals[unroll] = {
+                        input_base[ic + 0] + input_offset,
+                        input_base[ic + 1] + input_offset,
+                        input_base[ic + 2] + input_offset,
+                        input_base[ic + 3] + input_offset,
+                        input_base[ic + 4] + input_offset,
+                        input_base[ic + 5] + input_offset,
+                        input_base[ic + 6] + input_offset,
+                        input_base[ic + 7] + input_offset
+                      };
+                      
+                      // Compute base filter pointers
+                      const int8_t* f_base = filter_data + Offset(filter_shape, out_c, fy, fx, ic);
+                      
+                      // Loads 8-bit filter values with distance f_stride
+                      vint8m1_t vf0 = __riscv_vlse8_v_i8m1(f_base + 0, f_stride, vl8);
+                      // Convert 8-bit to 16-bit
+                      vint16m2_t w0 = __riscv_vwcvt_x_x_v_i16m2(vf0, vl8);
+                      // Multiply and accumulate
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[0], w0, vl);
+                      
+                      vint8m1_t vf1 = __riscv_vlse8_v_i8m1(f_base + 1, f_stride, vl8);
+                      vint16m2_t w1 = __riscv_vwcvt_x_x_v_i16m2(vf1, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[1], w1, vl);
+                      
+                      vint8m1_t vf2 = __riscv_vlse8_v_i8m1(f_base + 2, f_stride, vl8);
+                      vint16m2_t w2 = __riscv_vwcvt_x_x_v_i16m2(vf2, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[2], w2, vl);
+                      
+                      vint8m1_t vf3 = __riscv_vlse8_v_i8m1(f_base + 3, f_stride, vl8);
+                      vint16m2_t w3 = __riscv_vwcvt_x_x_v_i16m2(vf3, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[3], w3, vl);
+                      
+                      vint8m1_t vf4 = __riscv_vlse8_v_i8m1(f_base + 4, f_stride, vl8);
+                      vint16m2_t w4 = __riscv_vwcvt_x_x_v_i16m2(vf4, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[4], w4, vl);
+                      
+                      vint8m1_t vf5 = __riscv_vlse8_v_i8m1(f_base + 5, f_stride, vl8);
+                      vint16m2_t w5 = __riscv_vwcvt_x_x_v_i16m2(vf5, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[5], w5, vl);
+                      
+                      vint8m1_t vf6 = __riscv_vlse8_v_i8m1(f_base + 6, f_stride, vl8);
+                      vint16m2_t w6 = __riscv_vwcvt_x_x_v_i16m2(vf6, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[6], w6, vl);
+                      
+                      vint8m1_t vf7 = __riscv_vlse8_v_i8m1(f_base + 7, f_stride, vl8);
+                      vint16m2_t w7 = __riscv_vwcvt_x_x_v_i16m2(vf7, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_vals[7], w7, vl);
+                    }
+  
+                    // Remaining channels in pairs
+                    for (; ic + 1 < filter_input_depth; ic += 2) {
+                      int32_t in_val0 = input_base[ic + 0] + input_offset;
+                      int32_t in_val1 = input_base[ic + 1] + input_offset;
+                      
+                      const int8_t* f_base = filter_data + Offset(filter_shape, out_c, fy, fx, ic);
+                      
+                      vint8m1_t vf0 = __riscv_vlse8_v_i8m1(f_base + 0, f_stride, vl8);
+                      vint16m2_t w0 = __riscv_vwcvt_x_x_v_i16m2(vf0, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_val0, w0, vl);
+                      
+                      vint8m1_t vf1 = __riscv_vlse8_v_i8m1(f_base + 1, f_stride, vl8);
+                      vint16m2_t w1 = __riscv_vwcvt_x_x_v_i16m2(vf1, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_val1, w1, vl);
+                    }
+  
+                    // Final channel
+                    if (ic < filter_input_depth) {
+                      int32_t in_val = input_base[ic] + input_offset;
+                      const int8_t* fptr = filter_data + Offset(filter_shape, out_c, fy, fx, ic);
+                      vint8m1_t vf = __riscv_vlse8_v_i8m1(fptr, f_stride, vl8);
+                      vint16m2_t w = __riscv_vwcvt_x_x_v_i16m2(vf, vl8);
+                      v_acc = __riscv_vwmacc_vx_i32m4(v_acc, in_val, w, vl);
+                    }
+                  }
+                }
                   
-              //MicroPrintf("Input shape: %d,%d,%d,%d", input_shape.Dims(0), input_shape.Dims(1), input_shape.Dims(2), input_shape.Dims(3));
-              //MicroPrintf("Filter shape: %d,%d,%d,%d", filter_shape.Dims(0), filter_shape.Dims(1), filter_shape.Dims(2), filter_shape.Dims(3));
-              //MicroPrintf("filter_input_depth: %d, groups: %d", filter_input_depth, groups);
-
-              // Process in chunks of the maximum vector length
-              size_t vl;
-              for (int in_channel_idx = 0; in_channel_idx < filter_input_depth; in_channel_idx += vl) {
+                // Quantize and clamp
+                VectorizedMultiplyByQuantizedMultiplier(v_acc, &v_acc, vl,
+                                                      &output_multiplier[out_c],
+                                                      &output_shift[out_c]);
                 
-                // Get the vector length for this chunk
-                vl = __riscv_vsetvl_e8m1(filter_input_depth - in_channel_idx); 
+                v_acc = __riscv_vadd_vx_i32m4(v_acc, output_offset, vl);
+                v_acc = __riscv_vmax_vx_i32m4(v_acc, output_activation_min, vl);
+                v_acc = __riscv_vmin_vx_i32m4(v_acc, output_activation_max, vl);
                 
-                // Load vectors
-                vint8m1_t input_val = __riscv_vle8_v_i8m1(input_offset_ptr, vl);
-                vint8m1_t filter_val = __riscv_vle8_v_i8m1(filter_offset_ptr, vl);
+                // Convert 32-bit to 16-bit
+                vint16m2_t v16 = __riscv_vncvt_x_x_w_i16m2(v_acc, vl);
                 
-                // Add input offset to input values
-                vint16m2_t input_offset_v = __riscv_vadd_vx_i16m2(
-                    __riscv_vwcvt_x_x_v_i16m2(input_val, vl), input_offset, vl);
+                // Convert 16-bit to 8-bit
+                vint8m1_t v8 = __riscv_vncvt_x_x_w_i8m1(v16, vl);
                 
-                // Widen filter values to int16_t
-                vint16m2_t filter_values = __riscv_vwcvt_x_x_v_i16m2(filter_val, vl);
-                
-                // Multiply and accumulate
-                vint32m4_t result = __riscv_vwmul_vv_i32m4(input_offset_v, filter_values, vl);
-                vint32m1_t reduced = __riscv_vredsum_vs_i32m4_i32m1(
-                    result, __riscv_vmv_v_x_i32m1(0, 1), vl);
-                
-                // Extract the result and add to accumulator
-                acc += __riscv_vmv_x_s_i32m1_i32(reduced);
-                
-                // Update pointers
-                input_offset_ptr += vl;
-                filter_offset_ptr += vl;
+                // Store to output
+                __riscv_vse8_v_i8m1(output_data + Offset(output_shape, batch, y, x, out_c), v8, vl);
               }
             }
           }
-
-          if (bias_data) {
-            acc += bias_data[out_channel];
-          }
-          acc = MultiplyByQuantizedMultiplier(
-              acc, output_multiplier[out_channel], output_shift[out_channel]);
-          acc += output_offset;
-          acc = std::max(acc, output_activation_min);
-          acc = std::min(acc, output_activation_max);
-          output_data[Offset(output_shape, batch, out_y, out_x, out_channel)] =
-              static_cast<int8_t>(acc);
         }
       }
     }
   }
-}
-#endif  // defined(__riscv_vector)
+  #endif  // defined(__riscv_vector)
+namespace {
 
 TfLiteStatus ConvEval(TfLiteContext* context, TfLiteNode* node) {
   const TfLiteEvalTensor* input =
@@ -314,4 +399,3 @@ TFLMRegistration Register_CONV_2D() {
 }
 
 }  // namespace tflite
-

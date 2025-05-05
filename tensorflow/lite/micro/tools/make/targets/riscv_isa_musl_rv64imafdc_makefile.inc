@@ -33,8 +33,8 @@ PLATFORM_FLAGS = \
 CXXFLAGS += $(PLATFORM_FLAGS) \
   -fpermissive \
   -fno-use-cxa-atexit \
-  -ftree-vectorize \
-  -funroll-loops \
+  #-ftree-vectorize \
+  #-funroll-loops \
   -DTF_LITE_USE_GLOBAL_MIN \
   -DTF_LITE_USE_GLOBAL_MAX
 

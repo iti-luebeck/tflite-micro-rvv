@@ -128,6 +128,12 @@ void th_final_initialize(void) {
   static tflite::MicroModelRunner<int8_t, int8_t, 6> model_runner(
          g_kws_model_data, resolver, tensor_arena, kTensorArenaSize);
   runner = &model_runner;
+  // Print whether vector extensions are detected
+  #if defined(__riscv_vector)
+    th_printf("RISC-V Vector extensions detected\n");
+  #else
+    th_printf("RISC-V Vector extensions NOT detected\n");
+  #endif
 }
 
 void th_pre() {}

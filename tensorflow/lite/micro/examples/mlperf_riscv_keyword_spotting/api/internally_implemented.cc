@@ -177,7 +177,7 @@ arg_claimed_t ee_profile_parse(char *command) {
  * th_final_initialize() function.
  *
  */
-void ee_infer(size_t n, size_t n_warmup) {
+ void ee_infer(size_t n, size_t n_warmup) {
   th_load_tensor();  
   th_printf("m-warmup-start-%d\r\n", n_warmup);
   
@@ -190,49 +190,49 @@ void ee_infer(size_t n, size_t n_warmup) {
   th_printf("m-infer-start-%d\r\n", n);
 
   unsigned long start_time = th_timestamp();
-  uint64_t start_cycles = perf_get_smodecycles();
-  uint64_t start_instret = perf_get_smodeinstret();
 
   th_pre();
-  size_t total_inferences = n;
-  while (n-- > 0) {
+  uint64_t total_cycles  = 0;
+  uint64_t total_instret = 0;
+  for (size_t i = 0; i < n; ++i) {
     th_load_tensor();
+    uint64_t c0 = perf_get_smodecycles();
+    uint64_t i0 = perf_get_smodeinstret();
     th_infer();
+    uint64_t c1 = perf_get_smodecycles();
+    uint64_t i1 = perf_get_smodeinstret();
+
+    total_cycles  += (c1 - c0);
+    total_instret += (i1 - i0);
   }
   th_post();
 
-  uint64_t end_cycles = perf_get_smodecycles();
-  uint64_t end_instret = perf_get_smodeinstret();
   unsigned long end_time = th_timestamp();
 
   th_printf("m-infer-done\r\n");
   th_results();
-
-  uint64_t cycle_count = end_cycles - start_cycles;
-  double cycle_count_per_infer = (double) cycle_count / (double) total_inferences;
-  uint64_t instret_count = end_instret - start_instret;
-  double cpi = (double) cycle_count / (double) instret_count;
+  
+  double cycles_per_infer  = (double)total_cycles  / (double)n;
+  double instret_per_infer = (double)total_instret / (double)n;
+  double cpi               = (double)total_cycles  / (double)total_instret;
   unsigned long runtime_us = end_time - start_time;
-  double runtime_sec = (double) runtime_us / 1e6; // convert microseconds to seconds
-  // Avoid integer division
-  double latency_us = (double) runtime_us / (double) total_inferences;
-  double latency_sec = latency_us / 1e6;  // convert microseconds to seconds
-  // Avoid division by zero
-  double throughput = (latency_us > 0) ? (1e6 / latency_us) : 0.0; // IPS = 1,000,000 / latency in µs
+  double runtime_sec       = (double)runtime_us   / 1e6;
+  double latency_us        = (double)runtime_us   / (double)n;
+  double latency_sec       = latency_us          / 1e6;
+  double throughput_ips    = (latency_us > 0.0)
+                            ? (1e6 / latency_us)
+                            : 0.0;
 
-  th_printf("m-cycles-count-%llu\r\n", cycle_count);
-  th_printf("m-instret-count-%llu\r\n", instret_count);
-  th_printf("m-cycles-count-per-infer-%.2f\r\n", cycle_count_per_infer);
-  th_printf("m-cycles-per-instructions-%.2f\r\n", cpi);
-  // Print runtime in microseconds
+  th_printf("m-cycles-count-%llu\r\n", total_cycles);
+  th_printf("m-instret-count-%llu\r\n", total_instret);
+  th_printf("m-cycles-count-per-infer-%.2f\r\n", cycles_per_infer);
+  th_printf("m-instructions-per-infer-%.2f\r\n", instret_per_infer);
+  th_printf("m-cycles-per-instruction-%.2f\r\n", cpi);
   th_printf("m-runtime-us-%lu\r\n", runtime_us);
-  // Print runtime in seconds
   th_printf("m-runtime-sec-%.6f\r\n", runtime_sec);
-  // Print latency: Use %lu for microseconds (exact), and %f for seconds (precise)
   th_printf("m-latency-us-%.2f\r\n", latency_us);
-  th_printf("m-latency-sec-%.6f\r\n", latency_sec);  // 6 decimal places for precision
-  // Print throughput in IPS (Inferences Per Second)
-  th_printf("m-throughput-IPS-%.2f\r\n", throughput);  // 2 decimal places
+  th_printf("m-latency-sec-%.6f\r\n", latency_sec);
+  th_printf("m-throughput-IPS-%.2f\r\n", throughput_ips);
 }
 
 /**

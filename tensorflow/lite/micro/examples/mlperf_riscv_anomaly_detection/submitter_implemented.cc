@@ -190,6 +190,12 @@ void th_final_initialize(void) {
   static tflite::MicroInterpreter static_interpreter(
       model, micro_op_resolver, tensor_arena, kTensorArenaSize);
   interpreter = &static_interpreter;
+  // Print whether vector extensions are detected
+  #if defined(__riscv_vector)
+    th_printf("RISC-V Vector extensions detected\n");
+  #else
+    th_printf("RISC-V Vector extensions NOT detected\n");
+  #endif
 
   // Allocate memory from the tensor_arena for the model's tensors.
   TfLiteStatus allocate_status = interpreter->AllocateTensors();
