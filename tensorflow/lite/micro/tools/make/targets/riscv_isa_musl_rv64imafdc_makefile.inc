@@ -8,10 +8,11 @@ RISCV_CODE_MODEL := medany
 
 # Allow additional flags on the command line for debugging.
 # Flag for the big core to compute the timestamp with rdcycle in submitter_implemented.cc
-RISCV_EXTRA_CFLAGS += -DBIG_CORE
+RISCV_EXTRA_CFLAGS += -DBIG_CORE -
   
-#TARGET_DEFAULT_TOOLCHAIN_ROOT := $(DOWNLOADS_DIR)/riscv_toolchain/bin/
-TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv_musl_gc/bin/
+# TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)../toolchain/riscv-musl-14.2.0/bin/
+TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv-musl-15.1.0/bin/
+
 TARGET_TOOLCHAIN_ROOT := $(TARGET_DEFAULT_TOOLCHAIN_ROOT)
 ifeq ($(TARGET_TOOLCHAIN_ROOT), $(TARGET_DEFAULT_TOOLCHAIN_ROOT))
   $(eval $(call add_third_party_download,$(RISCV_TOOLCHAIN_URL),$(RISCV_TOOLCHAIN_MD5),riscv_toolchain,))
@@ -33,8 +34,8 @@ PLATFORM_FLAGS = \
 CXXFLAGS += $(PLATFORM_FLAGS) \
   -fpermissive \
   -fno-use-cxa-atexit \
-  #-ftree-vectorize \
-  #-funroll-loops \
+#  -ftree-vectorize \
+#  -funroll-loops \
   -DTF_LITE_USE_GLOBAL_MIN \
   -DTF_LITE_USE_GLOBAL_MAX
 
