@@ -7,25 +7,28 @@ RISCV_ABI := lp64d
 RISCV_CODE_MODEL := medany
 
 # Set the optimized kernel directory for RISC-V vector extensions
-# OPTIMIZED_KERNEL_DIR := riscv_vector
+OPTIMIZED_KERNEL_DIR := riscv_vector
 
 # Set the optimized kernel directory for RISC-V vector extensions
-# OPTIMIZED_KERNEL_DIR := riscv_vector
+OPTIMIZED_KERNEL_DIR := riscv_vector
 
 # Allow additional flags on the command line for debugging.
 # Flag for the big core to compute the timestamp with rdcycle in submitter_implemented.cc
 # Enable RISC-V vector extension
 RISCV_EXTRA_CFLAGS += \
   -DBIG_CORE \
-#  -D__riscv_vector
+  -D__riscv_vector  # Enable vector handcrafted kernels, comment to disable with commenting also OPTIMIZED_KERNEL_DIR
 # Enable RISC-V vector extension
 RISCV_EXTRA_CFLAGS += \
   -DBIG_CORE \
-#  -D__riscv_vector
+  -D__riscv_vector  # Enable vector handcrafted kernels, comment to disable with commenting also OPTIMIZED_KERNEL_DIR
   
+#  change the path for the available toolchain - newlib toolchain - remove comment to use
+# TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv64-elf-ubuntu-22.04-gcc/riscv/bin/
 
-# TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv-musl-14.2.0/bin/
-TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv-musl-15.1.0/bin/
+#  change the path for the available toolchain - musl toolchain - remove comment to use 
+TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv64-musl-ubuntu-22.04-gcc/riscv/bin/
+
 
 TARGET_TOOLCHAIN_ROOT := $(TARGET_DEFAULT_TOOLCHAIN_ROOT)
 ifeq ($(TARGET_TOOLCHAIN_ROOT), $(TARGET_DEFAULT_TOOLCHAIN_ROOT))
