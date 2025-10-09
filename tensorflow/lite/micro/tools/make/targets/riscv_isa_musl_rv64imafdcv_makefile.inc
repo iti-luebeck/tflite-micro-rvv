@@ -2,7 +2,7 @@
 TARGET_ARCH := riscv64
 TARGET_TOOLCHAIN_PREFIX := riscv64-unknown-linux-musl-
 
-RISCV_ARCH := rv64imafdc
+RISCV_ARCH := rv64imafdcv # comment 'v' for vector extension deactivation
 RISCV_ABI := lp64d
 RISCV_CODE_MODEL := medany
 
