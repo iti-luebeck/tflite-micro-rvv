@@ -11,6 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+# Modified 2025 by Ahmed Mahmoudi, Christopher Horn, Saleh Mulhem, Rainer Buchty,
+# Mladen Berekovic, Rolf Meyer:
+# added the riscv_vector optimized-kernel target, adjusted TENSORFLOW_ROOT
+# for submodule use, and raised optimization levels to -O3.
 # ==============================================================================
 
 ifneq (3.82,$(firstword $(sort $(MAKE_VERSION) 3.82)))
