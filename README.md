@@ -109,3 +109,77 @@ The following resources may also be useful:
 
 1. [Pre-allocated tensors](tensorflow/lite/micro/docs/rfc/001_preallocated_tensors.md)
 1. [TensorFlow Lite for Microcontrollers Port of 16x8 Quantized Operators](tensorflow/lite/micro/docs/rfc/002_16x8_quantization_port.md)
+
+---
+
+# RVV-Optimized Kernels for the Kendryte K230 (Fork)
+
+> **This is a modified fork of [tensorflow/tflite-micro](https://github.com/tensorflow/tflite-micro).**
+> It is not an official TensorFlow project and is not endorsed by Google.
+
+This branch (`rvv`) adds hand-written RISC-V Vector (RVV) kernels to TFLite Micro,
+plus generic `rv64imafdcv` build targets. The kernels are **not board-specific** —
+they build for any RVV-capable RISC-V target (hardware, Spike, or QEMU) via
+`OPTIMIZED_KERNEL_DIR=riscv_vector`. The Kendryte K230 instantiation used for the
+measurements below lives in the companion repository.
+
+It is the code artifact for:
+
+> **_TinyML Unleashed: Accelerating TensorFlow Lite Micro Kernels with RISC-V Vector Extension_**
+> A. Mahmoudi, C. Horn, S. Mulhem, R. Buchty, M. Berekovic, R. Meyer.
+> 2025 33rd Telecommunications Forum (TELFOR), 2025, pp. 1–4.
+> DOI: [10.1109/TELFOR67910.2025.11314213](https://doi.org/10.1109/TELFOR67910.2025.11314213)
+
+## What this fork adds
+
+| Component | Path |
+|---|---|
+| RVV kernels — `conv` (401 L), `fully_connected` (498 L), `add` (266 L), shared helpers (108 L) | `tensorflow/lite/micro/kernels/riscv_vector/` |
+| RISC-V targets (`musl` and `elf`, `rv64imafdcv`) | `tensorflow/lite/micro/tools/make/targets/` |
+| Optimized-kernel build hook | `tensorflow/lite/micro/tools/make/ext_libs/riscv_vector.inc` |
+| MLPerf Tiny benchmark ports | `tensorflow/lite/micro/examples/mlperf_riscv_*` |
+
+## Enabling and disabling the vector extension
+
+The scalar-vs-vector comparison reported in the paper comes from a single switch in
+`tensorflow/lite/micro/tools/make/targets/riscv_isa_musl_rv64imafdcv_makefile.inc`:
+
+```make
+RISCV_ARCH := rv64imafdcv               # drop the trailing 'v' to disable RVV
+OPTIMIZED_KERNEL_DIR := riscv_vector    # comment out to fall back to reference kernels
+RISCV_EXTRA_CFLAGS += -D__riscv_vector  # comment out to disable the handwritten kernels
+```
+
+## Building and reproducing the results
+
+Toolchain setup, build scripts, measurement methodology, and the benchmark results
+live in the companion repository, which pins this repository as a submodule:
+
+**TODO: RUNNER REPO URL**
+
+## Modifications to upstream
+
+Per Apache License 2.0 §4(b): all files under
+`tensorflow/lite/micro/kernels/riscv_vector/` are new work by the authors of this
+fork. `tensorflow/lite/micro/tools/make/Makefile` was modified to register the
+RISC-V vector target. Remaining upstream files are unchanged from
+`tensorflow/tflite-micro` at commit `02011b3e`.
+
+## Citation
+
+If you use this work, please cite:
+
+```bibtex
+@INPROCEEDINGS{11314213,
+  author={Mahmoudi, Ahmed and Horn, Christopher and Mulhem, Saleh and Buchty, Rainer and Berekovic, Mladen and Meyer, Rolf},
+  booktitle={2025 33rd Telecommunications Forum (TELFOR)},
+  title={TinyML Unleashed: Accelerating TensorFlow Lite Micro Kernels with RISC-V Vector Extension},
+  year={2025},
+  pages={1-4},
+  doi={10.1109/TELFOR67910.2025.11314213}}
+```
+
+## License
+
+Apache License 2.0, inherited from upstream — see [LICENSE](LICENSE). Modifications
+in this fork are released under the same license.
