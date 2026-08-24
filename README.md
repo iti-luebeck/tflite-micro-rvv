@@ -1,800 +1,111 @@
-
-```
-/**
-* Inference without feature engineering. The inpput tensor is expected to
-* have been loaded from the buffer via the th_load_tensor() function, which in
-* turn was loaded from the interface via `db` commands.
-*
-* For testing, you can pre-load known-good data into the buffer during the
-* th_final_initialize() function.
-*
-*/
-void ee_infer(size_t n, size_t n_warmup) {
-	th_load_tensor();
-	th_printf("m-warmup-start-%d\r\n", n_warmup);
-	while (n_warmup-- > 0) {
-		th_load_tensor();
-		th_infer();
-	}
-	
-	th_printf("m-warmup-done\r\n");
-	th_printf("m-infer-start-%d\r\n", n);
-	
-	unsigned long start_time = th_timestamp();
-	
-	th_pre();
-	
-	uint64_t total_cycles = 0;
-	uint64_t total_instret = 0;
-	
-	for (size_t i = 0; i < n; ++i) {
-		th_load_tensor();
-		uint64_t c0 = perf_get_smodecycles();
-		uint64_t i0 = perf_get_smodeinstret();
-
-		th_infer();
-
-		uint64_t c1 = perf_get_smodecycles();
-		uint64_t i1 = perf_get_smodeinstret();
-		
-		total_cycles += (c1 - c0);
-		total_instret += (i1 - i0);
-	}
-	
-	th_post();
-	
-	unsigned long end_time = th_timestamp();
-	
-	th_printf("m-infer-done\r\n");
-	
-	th_results();
-
-	double cycles_per_infer = (double)total_cycles / (double)n;
-	double instret_per_infer = (double)total_instret / (double)n;
-	double cpi = (double)total_cycles / (double)total_instret;
-	unsigned long runtime_us = end_time - start_time;
-	double runtime_sec = (double)runtime_us / 1e6;
-	double latency_us = (double)runtime_us / (double)n;
-	double latency_sec = latency_us / 1e6;
-	double throughput_ips = (latency_us > 0.0) ? (1e6 / latency_us) : 0.0;
-	
-	th_printf("m-cycles-count-%llu\r\n", total_cycles);
-	th_printf("m-instret-count-%llu\r\n", total_instret);
-	th_printf("m-cycles-count-per-infer-%.2f\r\n", cycles_per_infer);
-	th_printf("m-instructions-per-infer-%.2f\r\n", instret_per_infer);
-	th_printf("m-cycles-per-instruction-%.2f\r\n", cpi);
-	th_printf("m-runtime-us-%lu\r\n", runtime_us);
-	th_printf("m-runtime-sec-%.6f\r\n", runtime_sec);
-	th_printf("m-latency-us-%.2f\r\n", latency_us);
-	th_printf("m-latency-sec-%.6f\r\n", latency_sec);
-	th_printf("m-throughput-IPS-%.2f\r\n", throughput_ips);
-}
-```
-
-
----
-
-Above I have noted the code how I read and determine the values in the benchmark process. The functions `perf_get_smodecycles();` and `perf_get_smodeinstret();` are from the official CanMV K230 page, I always measure a complete inference run.
-
-I have adapted the Convolution Layer, Fully Connected Layer, Add Layer and the auxiliary function MultiplyByQuantizedMultiplier because it is called in the Conv, FC and Add Layer.
-
----
-
-## IMAGE_CLASSIFICATION
-
-#### without vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-7619917165
-RISC-V Vector extensions NOT detected
-m-init-done
-m-ready
-infer 20 10
-m-warmup-start-10
-m-warmup-done
-m-infer-start-20
-m-lap-us-7644019271
-m-lap-us-7655814563
-m-infer-done
-m-results-[0.992,0.000,0.004,0.000,0.000,0.000,0.000,0.000,0.000,0.000]
-m-cycles-count-18869264227
-m-instret-count-11684365985
-m-cycles-count-per-infer-943463211.35
-m-instructions-per-infer-584218299.25
-m-cycles-per-instruction-1.61
-m-runtime-us-11795292
-m-runtime-sec-11.795292
-m-latency-us-589764.60
-m-latency-sec-0.589765
-m-throughput-IPS-1.70
-m-ready
-```
-
-#### with vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-5548979120
-RISC-V Vector extensions detected
-m-init-done
-m-ready
-infer 600 60
-m-warmup-start-60
-m-warmup-done
-m-infer-start-600
-m-lap-us-5557862631
-m-lap-us-5568593291
-m-infer-done
-m-results-[0.996,0.000,0.004,0.000,0.000,0.000,0.000,0.000,0.000,0.000]
-m-cycles-count-17162550063
-m-instret-count-8303512266
-m-cycles-count-per-infer-28604250.11
-m-instructions-per-infer-13839187.11
-m-cycles-per-instruction-2.07
-m-runtime-us-10730660
-m-runtime-sec-10.730660
-m-latency-us-17884.43
-m-latency-sec-0.017884
-m-throughput-IPS-55.91
-m-ready
-```
-
----
-
-## PERSON_DETECTION
-
-#### without vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-68795143
-RISC-V Vector extensions NOT detected
-m-init-done
-m-ready
-infer 30 10
-m-warmup-start-10
-m-warmup-done
-m-infer-start-30
-m-lap-us-79790617
-m-lap-us-91388460
-m-infer-done
-m-results-[0.059,0.941]
-m-cycles-count-18552157819
-m-instret-count-11888042621
-m-cycles-count-per-infer-618405260.63
-m-instructions-per-infer-396268087.37
-m-cycles-per-instruction-1.56
-m-runtime-us-11597843
-m-runtime-sec-11.597843
-m-latency-us-386594.77
-m-latency-sec-0.386595
-m-throughput-IPS-2.59
-m-ready
-```
-#### with vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-5111579774
-RISC-V Vector extensions detected
-m-init-done
-m-ready
-infer 250 25
-m-warmup-start-25
-m-warmup-done
-m-infer-start-250
-m-lap-us-5129064339
-m-lap-us-5141259199
-m-infer-done
-m-results-[0.059,0.941]
-m-cycles-count-19497046792
-m-instret-count-15408953198
-m-cycles-count-per-infer-77988187.17
-m-instructions-per-infer-61635812.79
-m-cycles-per-instruction-1.27
-m-runtime-us-12194860
-m-runtime-sec-12.194860
-m-latency-us-48779.44
-m-latency-sec-0.048779
-m-throughput-IPS-20.50
-m-ready
-```
-
----
-
-## KEYWORD_SPOTTING
-
-#### without vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-688673896
-RISC-V Vector extensions NOT detected
-m-init-done
-m-ready
-infer 80 20
-m-warmup-start-20
-m-warmup-done
-m-infer-start-80
-m-lap-us-703471288
-m-lap-us-714327547
-m-infer-done
-m-results-[0.000,0.000,0.000,0.000,0.000,0.996,0.000,0.000,0.000,0.000,0.000,0.000]
-m-cycles-count-17366987790
-m-instret-count-11329117845
-m-cycles-count-per-infer-217087347.38
-m-instructions-per-infer-141613973.06
-m-cycles-per-instruction-1.53
-m-runtime-us-10856259
-m-runtime-sec-10.856259
-m-latency-us-135703.24
-m-latency-sec-0.135703
-m-throughput-IPS-7.37
-m-ready
-```
-#### with vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-4655656935
-RISC-V Vector extensions detected
-m-init-done
-m-ready
-infer 600 60
-m-warmup-start-60
-m-warmup-done
-m-infer-start-600
-m-lap-us-4669426713
-m-lap-us-4679500811
-m-infer-done
-m-results-[0.000,0.000,0.000,0.000,0.000,0.996,0.000,0.000,0.000,0.000,0.000,0.000]
-m-cycles-count-16114709292
-m-instret-count-12984209372
-m-cycles-count-per-infer-26857848.82
-m-instructions-per-infer-21640348.95
-m-cycles-per-instruction-1.24
-m-runtime-us-10074098
-m-runtime-sec-10.074098
-m-latency-us-16790.16
-m-latency-sec-0.016790
-m-throughput-IPS-59.56
-m-ready
-```
-
----
-
-## ANOMALY_DETECTION
-
-#### without vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-110204900
-RISC-V Vector extensions NOT detected
-Initialized
-m-init-done
-m-ready
-infer 6000 600
-m-warmup-start-600
-m-warmup-done
-m-infer-start-6000
-m-lap-us-117064481
-m-lap-us-128654698
-m-infer-done
-m-results-[11.676]
-m-cycles-count-18224479911
-m-instret-count-14893352679
-m-cycles-count-per-infer-3037413.32
-m-instructions-per-infer-2482225.45
-m-cycles-per-instruction-1.22
-m-runtime-us-11590217
-m-runtime-sec-11.590217
-m-latency-us-1931.70
-m-latency-sec-0.001932
-m-throughput-IPS-517.68
-m-ready
-```
-#### with vector extension
-```
-m-timestamp-mode-performance
-m-lap-us-4220764415
-RISC-V Vector extensions detected
-Initialized
-m-init-done
-m-ready
-infer 25000 2500
-m-warmup-start-2500
-m-warmup-done
-m-infer-start-25000
-m-lap-us-4229971413
-m-lap-us-4241874946
-m-infer-done
-m-results-[11.648]
-m-cycles-count-17825192670
-m-instret-count-7808512353
-m-cycles-count-per-infer-713007.71
-m-instructions-per-infer-312340.49
-m-cycles-per-instruction-2.28
-m-runtime-us-11903533
-m-runtime-sec-11.903533
-m-latency-us-476.14
-m-latency-sec-0.000476
-m-throughput-IPS-2100.22
-m-ready
-```
-
----
-![[Pasted image 20250505074548.png](docs/assets/Pasted image 20250505074548.png)]
-![[Pasted image 20250505074600.png](docs/assets/Pasted image 20250505074600.png)]
-![[Pasted image 20250505074607.png](docs/assets/Pasted image 20250505074607.png)]
-![[Pasted image 20250505074613.png](docs/assets/Pasted image 20250505074613.png)]
-
-| Benchmark                     | Cylces-/Infer (scalar) | Cycles-/Infer (vector) | Throughput IPS (scalar → vector) | Speedup (×) |
-| ----------------------------- | ---------------------- | ---------------------- | -------------------------------- | ----------- |
-| **Image Classification** (IC) |                        |                        |                                  |             |
-| – ResNet (CIFAR-10)           |                        |                        |                                  |             |
-|                               | 943 463 211            | 28 604 250             | 1.70 → 55.91                     | **33.0×**   |
-| **Person Detection** (VWW)    |                        |                        |                                  |             |
-| – VWW (MobileNet)             |                        |                        |                                  |             |
-|                               | 618 405 260            | 77 988 187             | 2.59 → 20.50                     | **7.9×**    |
-| **Keyword Spotting** (KWS)    |                        |                        |                                  |             |
-| – DS-CNN (Speech Cmd)         |                        |                        |                                  |             |
-|                               | 217 087 347            | 26 857 849             | 7.37 → 59.56                     | **8.1×**    |
-| **Anomaly Detection** (AD)    |                        |                        |                                  |             |
-| – Deep AutoEncoder (ToyADMOS) |                        |                        |                                  |             |
-|                               | 3 037 413              | 713 008                | 517.7 → 2100.2                   | **4.3×**    |
-
----
-
-The huge speedup with the IC results from the large and many conv layers and because I optimized the code with the IC in particular. The comparatively low speedup in Person Detection results from the fact that the DepthwiseConv2D layer plays a dominant role there and has not been adapted.
-
----
-
-| **Image Classification** (IC)        | **Person Detection** (VWW)           | **Keyword Spotting** (KWS)           | **Anomaly Detection** (AD)           |
-| ------------------------------------ | ------------------------------------ | ------------------------------------ | ------------------------------------ |
-| ![[Pasted image 20250502083134.png](docs/assets/Pasted image 20250502083134.png)] | ![[Pasted image 20250502083230.png](docs/assets/Pasted image 20250502083230.png)] | ![[Pasted image 20250502083317.png](docs/assets/Pasted image 20250502083317.png)] | ![[Pasted image 20250502083122.png](docs/assets/Pasted image 20250502083122.png)] |
-https://siliconlabs.github.io/mltk/docs/python_api/models/tinyml/index.html
-
----
-
-- **Available Benchmarks (all fully functional):**
-    - Image Classification
-    - Anomaly Detection
-    - Person Detection
-    - Keyword Spotting
-- **Location:**
-    - Benchmarks are located in the `tflite-micro` directory under `examples`
-- **Program Structure:**
-    - all benchmarks share a similar structure
-    - the main differences are in how the input is handled (e.g., via header files or by reading .bin files for inference)
-- **Optimizations:**
-    - no optimizations have been performed so far
-    - models come directly from the MLPerf Tiny Repository, and the benchmark files adapted for RISC-V and tflite-micro are standard
-
-**Folder structure for my current workflow:**
-```
-k230_sdk
-	|-- ...
-	|-- toolchain
-			|-- riscv64-linux-musleabi_for_x86_64-pc-linux-gnu
-			|-- Xuantie-900-gcc-linux-5.10.4-glibc-x86_64-V2.6.0
-tflite-micro
-	|-- ...
-	|-- tensorflow
-			|-- lite
-				|-- micro
-					|-- examples
-						|-- ...
-						|-- mlperf_riscv_anomaly_detection
-								|-- main.cc
-								|-- ...
-						|-- mlperf_riscv_image_classification
-								|-- main.cc
-								|-- ...
-						|-- mlperf_riscv_keyword_spotting
-							    |-- main.cc
-								|-- ...
-						|-- mlperf_riscv_person_detection
-								|-- main.cc
-								|-- ...
-						|-- ...
-					|-- ...
-					|-- tools
-						|-- make
-							|-- targets
-							|-- ...
-							|-- riscv_isa_elf_rv64imafdc_makefile.inc
-						    |-- riscv_isa_elf_rv64imafdcv_makefile.inc
-						    |-- riscv_isa_musl_rv64imafdc_makefile.inc
-						    |-- riscv_isa_musl_rv64imafdcv_makefile.inc
-						    |-- ...
-toolchain
-	|-- riscv_elf
-			|-- bin
-				|-- riscv64-unknown-linux-elf-gcc
-				|-- ...
-			|-- ...
-	|-- riscv_musl
-			|-- bin
-				|-- riscv64-unknown-linux-musl-gcc
-				|-- ...
-			|-- ...
-	|-- riscv_musl_gc
-			|-- bin
-				|-- riscv64-unknown-linux-musl-gcc
-				|-- ...
-			|-- ...
-build_script.sh
-
-```
-
----
-
-### Build Workflow via a Bash Script
-
-- **Custom Bash Script:**
-    - automates the compilation and linking process
-- **Main Steps:**
-    - **Model Selection:**
-        
-        - a menu allows you to choose which benchmark to compile, or to select just the linking step or cleaning
-    - **Toolchain Selection:**
-        - two main toolchain options:
-            - **GNU Toolchain without V Extension:**
-                - uses `riscv64-unknown-elf-gcc`
-                - no separate linking step is needed
-            - **Musl Toolchain (with or without V Extension):**
-                - both variants use `riscv64-unknown-linux-musl-gcc`
-                - a separate linking step is performed using the Canaan proprietary toolchain (available only as a binary distribution)
-    - **Compilation:**
-        - when a benchmark is selected (and not just linking or cleaning), the script compiles using the Makefile in the `tflite-micro` directory
-        - the appropriate TARGET parameter is set (e.g., `riscv_isa_rv64imafdc` or `riscv_isa_rv64imafdcv`)
-    - **Linking:**
-        - for the Musl toolchain, a special linking step is performed using the Canaan toolchain.
-        - .o files are combined, excluding `hexdump_test.o` (which has its own main function and is only used for compilation testing)
-        - the linker options vary based on the chosen toolchain version:
-            - With V Extension: use `-march=rv64imafdcv`
-            - Without V Extension: use `-march=rv64imafdc`
-
-		- **Compilation with the Toolchain without V Extension:**
-		    - the Canaan toolchain (used for linking) is built with V extension support
-		    - my program is compiled without V extension
-		    - for linking, I use the options:  
-		        `mcmodel=medany -march=rv64imafdc -mabi=lp64d`
-		- **Compilation with the Toolchain with V Extension:**
-		    - the Canaan toolchain is built with V extension support
-			- my program is also compiled with V extension
-		    - for linking, I use the options:  
-		        `mcmodel=medany -march=rv64imafdcv -mabi=lp64d`
-
-    - **Deployment:**
-        - after successful compilation and linking, the resulting ELF file is copied to the K230 board using `scp`
-        - the file is then executed on the Big Core via `screen /dev/ttyAMC1 115200`
-
-### Bash-Script
-
-_build-script.sh_
-```
-#!/bin/bash
-
-set -e  # exit immediately if any command fails
-
-# display model selection menu
-echo "Select the model you want to compile:"
-echo "1) mlperf_riscv_image_classification"
-echo "2) mlperf_riscv_person_detection"
-echo "3) mlperf_riscv_keyword_spotting"
-echo "4) mlperf_riscv_anomaly_detection"
-echo "5) Only Linking"
-echo "6) Only Clean"
-echo "7) Exit"
-
-# read user input for the model
-read -p "Enter a number (1-7): " model_selection
-
-# assign the chosen target program
-case $model_selection in
-    1) TARGET_PROGRAM="mlperf_riscv_image_classification" ;;
-    2) TARGET_PROGRAM="mlperf_riscv_person_detection" ;;
-    3) TARGET_PROGRAM="mlperf_riscv_keyword_spotting" ;;
-    4) TARGET_PROGRAM="mlperf_riscv_anomaly_detection" ;;
-    5) ONLY_LINK=true ;;
-    6) ONLY_CLEAN=true ;;
-    7) echo "Exiting."; exit 0 ;;
-    *) echo "Invalid selection."; exit 1 ;;
-esac
-
-# Step 1: run make clean
-echo -e "\nStep 1: Running make clean..."
-make -j$(nproc) -f tflite-micro/tensorflow/lite/micro/tools/make/Makefile clean
-
-# if only clean is chosen - exiting
-if [ "$ONLY_CLEAN" = true ]; then
-    echo "Only make clean completed. Exiting."
-    exit 0
-fi
-
-# if only linking is chosen, we need a target
-if [ "$ONLY_LINK" = true ]; then
-    echo -e "\nYou chose only the linking step. Please select the toolchain:"
-else
-    echo -e "\nSelect the toolchain to use:"
-fi
-
-echo "1) GNU Toolchain without V Extension (riscv64-unknown-elf-gcc)"
-echo "2) Musl Toolchain with V Extension (riscv64-unknown-linux-musl-gcc)"
-echo "3) Musl Toolchain without V Extension (riscv64-unknown-linux-musl-gcc)"
-echo "4) Exit"
-
-# read user input for the toolchain
-read -p "Enter a number (1-4): " toolchain_selection
-
-# assign the chosen toolchain
-case $toolchain_selection in
-    1) TOOLCHAIN="riscv64-unknown-elf-gcc" 
-       TARGET="riscv_isa_elf_rv64imafdc"
-       LINKING_REQUIRED=false  # no additional linking step for GNU Toolchain
-       ;;
-    2) TOOLCHAIN="riscv64-unknown-linux-musl-gcc" 
-       TARGET="riscv_isa_musl_rv64imafdcv"
-       LINKING_TOOLCHAIN_PATH="k230_sdk/toolchain/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin/riscv64-unknown-linux-musl-gcc"
-       LINKING_REQUIRED=true  # perform linking only for Musl
-       LINKING_IMAFDCV=true # perform linking only for riscv_isa_rv64imafdcv
-       ;;
-    3) TOOLCHAIN="riscv64-unknown-linux-musl-gcc" 
-       TARGET="riscv_isa_musl_rv64imafdc"
-       LINKING_TOOLCHAIN_PATH="k230_sdk/toolchain/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin/riscv64-unknown-linux-musl-gcc"
-       LINKING_REQUIRED=true  # perform linking only for Musl
-       LINKING_IMAFDC=true # perform linking only for riscv_isa_rv64imafdc
-       ;;
-    4) echo "Exiting."; exit 0 ;;
-    *) echo "Invalid selection."; exit 1 ;;
-esac
-
-# if only linking is chosen, go to step 3
-if [ "$ONLY_LINK" = true ]; then
-    echo -e "\nSkipping compilation. Only linking..."
-    LINKING_REQUIRED=true  # Setze Linking auf True
-else
-    echo -e "\nSelected model: $TARGET_PROGRAM"
-    echo "Selected toolchain: $TOOLCHAIN"
-
-    # Step 2: compile the selected model using the selected toolchain
-    echo -e "\nStep 2: Compiling with $TOOLCHAIN..."
-    make -j$(nproc) -f tflite-micro/tensorflow/lite/micro/tools/make/Makefile TARGET=$TARGET $TARGET_PROGRAM
-fi
-
-# Step 3: linking (only for musl Toolchain)
-if [ "$LINKING_REQUIRED" = true ] && [ "$LINKING_IMAFDCV" = true ]; then
-    echo -e "\nStep 3: Linking with $TOOLCHAIN..."
-
-    TARGET_DIR="gen/${TARGET}_x86_64_default_gcc/obj/"
-
-    $LINKING_TOOLCHAIN_PATH -o "${TARGET_PROGRAM}_${TARGET}.elf" -mcmodel=medany -march=rv64imafdcv -mabi=lp64d \
-        -T k230_sdk/src/big/mpp/userapps/sample/linker_scripts/riscv64/link.lds \
-        -Lk230_sdk/src/big/rt-smart/userapps/sdk/rt-thread/lib \
-        -Wl,--whole-archive -lrtthread -Wl,--no-whole-archive -n --static \
-        $(find "$TARGET_DIR" -name "*.o" ! -name "hexdump_test.o") \
-        -Lk230_sdk/src/big/rt-smart/userapps/sdk/lib/risc-v/rv64 \
-        -Lk230_sdk/src/big/rt-smart/userapps/sdk/rt-thread/lib/risc-v/rv64 \
-        -Wl,--start-group -lrtthread -Wl,--no-warn-rwx-segments,--end-group
-
-    echo -e "\nCompilation completed successfully: ${TARGET_PROGRAM}_${TARGET}.elf"
-
-elif [ "$LINKING_REQUIRED" = true ] && [ "$LINKING_IMAFDC" = true ]; then
-    echo -e "\nStep 3: Linking with $TOOLCHAIN..."
-
-    TARGET_DIR="gen/${TARGET}_x86_64_default_gcc/obj/"
-
-    $LINKING_TOOLCHAIN_PATH -o "${TARGET_PROGRAM}_${TARGET}.elf" -mcmodel=medany -march=rv64imafdc -mabi=lp64d \
-        -T k230_sdk/src/big/mpp/userapps/sample/linker_scripts/riscv64/link.lds \
-        -Lk230_sdk/src/big/rt-smart/userapps/sdk/rt-thread/lib \
-        -Wl,--whole-archive -lrtthread -Wl,--no-whole-archive -n --static \
-        $(find "$TARGET_DIR" -name "*.o" ! -name "hexdump_test.o") \
-        -Lk230_sdk/src/big/rt-smart/userapps/sdk/lib/risc-v/rv64 \
-        -Lk230_sdk/src/big/rt-smart/userapps/sdk/rt-thread/lib/risc-v/rv64 \
-        -Wl,--start-group -lrtthread -Wl,--no-warn-rwx-segments,--end-group
-
-    echo -e "\nCompilation completed successfully: ${TARGET_PROGRAM}_${TARGET}.elf"
-else
-    echo -e "\nSkipping linking step (Not required for GNU Toolchain)."
-fi
-```
-
----
-
-### Special Considerations for Toolchain Integration
-
-- **Different Toolchains for Compilation and Linking:**
-    
-    - compilation is done with the RISCV GNU toolchain (Musl), either with or without the V Extension
-    - the program is then linked with the Canaan toolchain because the K230 board’s Big Core (RISC-V with V Extension) requires a specific linking process
-    - **Question:**
-        - _Is it fundamentally possible to use different toolchains (one for compilation and one for linking)?_
-        - my experiments suggest that it is possible if ABI and architecture parameters are passed consistently
-- **Linking Exception:**
-    - `hexdump_test.o` is explicitly excluded to avoid conflicts with my main function and because it is only used for compilation tests of tflite-micro
-
-#### Example
-**riscv_isa_musl_rv64imafdcv_makefile.inc** in 
-`tflite-micro/tensorflow/lite/micro/tools/make/targets`
-
-```
-# Settings for RISCV 64-bit toolchain.
-TARGET_ARCH := riscv64
-TARGET_TOOLCHAIN_PREFIX := riscv64-unknown-linux-musl-
-
-RISCV_ARCH := rv64imafdcv
-RISCV_ABI := lp64d
-RISCV_CODE_MODEL := medany
-
-# Allow additional flags on the command line for debugging.
-# Flag for the big core to compute the timestamp with rdcycle in submitter_implemented.cc
-RISCV_EXTRA_CFLAGS += -DBIG_CORE
-  
-#TARGET_DEFAULT_TOOLCHAIN_ROOT := $(DOWNLOADS_DIR)/riscv_toolchain/bin/
-TARGET_DEFAULT_TOOLCHAIN_ROOT := $(TENSORFLOW_ROOT)/../toolchain/riscv_musl/bin/
-TARGET_TOOLCHAIN_ROOT := $(TARGET_DEFAULT_TOOLCHAIN_ROOT)
-ifeq ($(TARGET_TOOLCHAIN_ROOT), $(TARGET_DEFAULT_TOOLCHAIN_ROOT))
-  $(eval $(call add_third_party_download,$(RISCV_TOOLCHAIN_URL),$(RISCV_TOOLCHAIN_MD5),riscv_toolchain,))
-endif
-
-export PATH := $(TARGET_TOOLCHAIN_ROOT):$(PATH)
-
-PLATFORM_FLAGS = \
-  -march=$(RISCV_ARCH) \
-  -mabi=$(RISCV_ABI) \
-  -mcmodel=$(RISCV_CODE_MODEL) \
-  -mexplicit-relocs \
-  -funsigned-char \
-  -fno-delete-null-pointer-checks \
-  -fomit-frame-pointer \
-  -DTF_LITE_MCU_DEBUG_LOG \
-  -DTF_LITE_USE_GLOBAL_CMATH_FUNCTIONS
-
-CXXFLAGS += $(PLATFORM_FLAGS) \
-  -fpermissive \
-  -fno-use-cxa-atexit \
-  -DTF_LITE_USE_GLOBAL_MIN \
-  -DTF_LITE_USE_GLOBAL_MAX
-
-CCFLAGS += $(PLATFORM_FLAGS)
-
-BUILD_TYPE := micro
-
-#LDFLAGS += --specs=nano.specs
-LDFLAGS := $(filter-out --specs=nano.specs,$(LDFLAGS))
-
-$(info PLATFORM_FLAGS: $(PLATFORM_FLAGS))
-$(info LDFLAGS: $(LDFLAGS))
-
-# See http://b/158651472 for why memory arena threshold test is disabled.
-EXCLUDED_TESTS := \
-  $(TENSORFLOW_ROOT)tensorflow/lite/micro/memory_arena_threshold_test.cc
-
-MICROLITE_TEST_SRCS := $(filter-out $(EXCLUDED_TESTS), $(MICROLITE_TEST_SRCS))
-
-CCFLAGS += $(RISCV_EXTRA_CFLAGS)
-CXXFLAGS += $(RISCV_EXTRA_CFLAGS)
-
-# This disables the "linker relaxation" optimization, which produced incorrect code.
-# TODO(b/279805615): Check whether this is fixed in newer versions of the toolchain.
-LDFLAGS += -mno-relax
-
-```
----
-
-### Initial Results and Observations
-
-- **Benchmark: "Image Classification"**
-
-    - **With V Extension:**
-        - output includes entries like `m-lap-us`, `m-cycles-count`, `m-instret-count`, etc
-        - `objdump` shows vector instructions (e.g., `vmv.*`, `vadd.vv`, `vsub.vv`, etc)
-        - the resulting ELF file is approximately 1.2 MB in size
-
-    - **Without V Extension:**
-		- the output measurements are similar, with nearly identical numbers
-		- `objdump` does not show any vector instructions
-		- the ELF file is processed with a strip command to remove the `.riscv.attributes` section:
-		    - Command:  
-			    `k230_sdk/toolchain/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin/riscv64-unknown-linux-musl-strip --remove-section=.riscv.attributes mlperf_riscv_image_classification_riscv_isa_musl_rv64imafdc.elf`
-		- after stripping, the resulting ELF file is approximately 722 KB in size
-		- `objdump` confirms that no vector instructions are present
-
-- **Observation:**
-    - despite using the V Extension, no performance improvement or reduction in instruction count has been observed
-    - runtimes, cycles, and instruction counts are nearly identical
-- **Possible Explanations:**
-    - tflite-micro might be so heavily optimized that the benefits of vector instructions are not significant
-    - further code optimizations or adjustments may be necessary to fully leverage the V Extension
-
-| with V extension                                                                                                                                                                                                                                                                                                                                                                                                                                         | without V extension                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| infer 50 10<br>m-warmup-start-10<br>m-warmup-done<br>m-infer-start-50<br>m-lap-us-2789341993<br>m-lap-us-2819586832<br>m-infer-done<br>m-results-[0.992,0.000,0.004,0.0000, ...<br>m-cycles-count-48388688109<br>m-instret-count-30385035484<br>m-cycles-count-per-infer-967773762.18<br>m-cycles-per-instructions-1.59<br>m-runtime-us-30244839<br>m-runtime-sec-30.244839<br>m-latency-us-604896.78<br>m-latency-sec-0.604897<br>m-throughput-IPS-1.65 | infer 50 10<br>m-warmup-start-10<br>m-warmup-done<br>m-infer-start-50<br>m-lap-us-2861285462<br>m-lap-us-2891525818<br>m-infer-done<br>m-results-[0.992,0.000,0.004,0.000, ...<br>m-cycles-count-48381514787<br>m-instret-count-30385023379<br>m-cycles-count-per-infer-967630295.74<br>m-cycles-per-instructions-1.59<br>m-runtime-us-30240356<br>m-runtime-sec-30.240356<br>m-latency-us-604807.12<br>m-latency-sec-0.604807<br>m-throughput-IPS-1.65 |
-
----
-
-### Measurement Methodology and Calculations
-
-- **Measuring Cycles ("m-cycles-count"):**
-    
-    - **Method:**
-        - uses the RISC-V assembly instruction `rdcycle` to read the current cycle count
-    - **Calculation:**
-        - the difference between start and end cycles is divided by the CPU frequency to calculate elapsed time
-        - standard clock frequencies: 1.6 GHz for the big core and 800 MHz for the small core
-
-[[https://developer.canaan-creative.com/k230/en/rtt/dev/02_applications/tutorials/K230_Boot_Optimization_Guide.html]]
-
-> The CPU core of K230 is RISCV. Users can use the following code in any software on the large or small core to get the current time.
-> 
-> uint64_t perf_get_smodecycles(void)
-> {
->     uint64_t cnt;
->     __asm__ __volatile__(
->         "rdcycle %0" : "=r"(cnt)
->     );
->     return cnt;
-> }
-> 
-> The obtained value is the number of clock cycles the CPU has run. Dividing it by the CPU frequency gives the current running time. The default clock frequency of the large core in k230_sdk is 1.6GHz, and the clock frequency of the small core is 800MHz.
-
-
-- **Measuring Instruction Count ("m-instret-count"):**
-    
-    - **Method:**
-        - uses `rdinstret` to count the executed instructions exactly like `rdcycle`
-    - **Further Calculations:**
-        - Cycle count per inference
-        - CPI (Cycles per Instruction)
-        - Total runtime in microseconds and seconds
-        - Latency per inference
-        - Throughput (in inferences per second, IPS)
-
-```
-uint64_t cycle_count = end_cycles - start_cycles;
-double cycle_count_per_infer = (double) cycle_count / (double) total_inferences;
-uint64_t instret_count = end_instret - start_instret;
-double cpi = (double) cycle_count / (double) instret_count;
-unsigned long runtime_us = end_time - start_time;
-double runtime_sec = (double) runtime_us / 1e6; // convert microsec to sec
-double latency_us = (double) runtime_us / (double) total_inferences;
-double latency_sec = latency_us / 1e6;  // convert microsec to sec
-// IPS = 1,000,000 / latency in µs
-double throughput = 1e6 / latency_us;
-```
-
----
-
-### Open Questions and Further Considerations
-
-- **Toolchain and Linking Process:**
-
-	- **Expectation:**
-	    - using different toolchains for compilation and linking should work seamlessly without introducing errors or performance penalties
-	- **Observation:**
-	    - the current setup successfully compiles with the RISCV GNU toolchain and links with the Canaan toolchain, but it's unclear if any subtle issues might affect performance or compatibility
-	- **Question:**
-	    - _Could using two different toolchains (one for compilation and one for linking) lead to unforeseen compatibility issues or impact runtime performance?_
-
-- **Performance Benefits of the V Extension:**
-    
-    - **Expectation:**
-        - the program should run faster with the V Extension
-    - **Observation:**
-        - both variants (with and without the V Extension) yield nearly identical results
-    - **Question:**
-        - _Is tflite-micro already so optimized, or is there still room for optimization or potential issues in the system?_
-
-- **Benchmark and Performance Measurements:**
-
-	- **Expectation:**
-	    - if the V Extension provides a performance benefit, the benchmark results should reflect lower cycle counts, reduced instruction counts, and improved runtimes when using it
-	- **Observation:**
-	    - both variants (with and without the V Extension) yield nearly identical results in terms of cycles, instruction counts, and runtime
-	- **Question:**
-	    - _Are the current measurement methods (using `rdcycle` and `rdinstret`) sufficient to capture all performance improvements, or might there be hidden factors that need to be considered?_
-
-- **Compiler Optimizations and Auto-Vectorization:**
-
-	- **Observation:**
-	    - the compiler might be auto-vectorizing the code, potentially obscuring the benefits of the V Extension.
-	- **Possible Action:**
-	    - disable auto-vectorization explicitly (using flags such as `-fno-tree-vectorize`, `-fno-tree-loop-vectorize`, and `-fno-tree-slp-vectorize`) to see if performance metrics change.
-	- **Question:**
-	    - _Could disabling auto-vectorization reveal whether it is currently masking the expected performance benefits of the V Extension?_
+<!--ts-->
+   * [TensorFlow Lite for Microcontrollers](#tensorflow-lite-for-microcontrollers)
+   * [Build Status](#build-status)
+      * [Official Builds](#official-builds)
+      * [Community Supported TFLM Examples](#community-supported-tflm-examples)
+      * [Community Supported Kernels and Unit Tests](#community-supported-kernels-and-unit-tests)
+   * [Contributing](#contributing)
+   * [Getting Help](#getting-help)
+   * [Additional Documentation](#additional-documentation)
+   * [RFCs](#rfcs)
+
+<!-- Added by: advaitjain, at: Mon 04 Oct 2021 11:23:57 AM PDT -->
+
+<!--te-->
+
+# TensorFlow Lite for Microcontrollers
+
+TensorFlow Lite for Microcontrollers is a port of TensorFlow Lite designed to
+run machine learning models on DSPs, microcontrollers and other devices with
+limited memory.
+
+Additional Links:
+ * [Tensorflow github repository](https://github.com/tensorflow/tensorflow/)
+ * [TFLM at tensorflow.org](https://www.tensorflow.org/lite/microcontrollers)
+
+# Build Status
+
+ * [GitHub Status](https://www.githubstatus.com/)
+
+## Official Builds
+
+Build Type       |    Status     |
+-----------      | --------------|
+CI (Linux)       | [![CI](https://github.com/tensorflow/tflite-micro/actions/workflows/run_ci.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/run_ci.yml) |
+Code Sync        | [![Sync from Upstream TF](https://github.com/tensorflow/tflite-micro/actions/workflows/sync.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/sync.yml) |
+
+
+## Community Supported TFLM Examples
+This table captures platforms that TFLM has been ported to. Please see
+[New Platform Support](tensorflow/lite/micro/docs/new_platform_support.md) for
+additional documentation.
+
+Platform      |    Status     |
+-----------     | --------------|
+Arduino         | [![Arduino](https://github.com/tensorflow/tflite-micro-arduino-examples/actions/workflows/ci.yml/badge.svg)](https://github.com/tensorflow/tflite-micro-arduino-examples/actions/workflows/ci.yml) [![Antmicro](https://github.com/antmicro/tensorflow-arduino-examples/actions/workflows/test_examples.yml/badge.svg)](https://github.com/antmicro/tensorflow-arduino-examples/actions/workflows/test_examples.yml) |
+[Coral Dev Board Micro](https://coral.ai/products/dev-board-micro) | [TFLM + EdgeTPU Examples for Coral Dev Board Micro](https://github.com/google-coral/coralmicro) |
+Espressif Systems Dev Boards  | [![ESP Dev Boards](https://github.com/espressif/tflite-micro-esp-examples/actions/workflows/ci.yml/badge.svg)](https://github.com/espressif/tflite-micro-esp-examples/actions/workflows/ci.yml) |
+Renesas Boards | [TFLM Examples for Renesas Boards](https://github.com/renesas/tflite-micro-renesas) |
+Silicon Labs Dev Kits        | [TFLM Examples for Silicon Labs Dev Kits](https://github.com/SiliconLabs/tflite-micro-efr32-examples)
+Sparkfun Edge   | [![Sparkfun Edge](https://github.com/advaitjain/tflite-micro-sparkfun-edge-examples/actions/workflows/ci.yml/badge.svg?event=schedule)](https://github.com/advaitjain/tflite-micro-sparkfun-edge-examples/actions/workflows/ci.yml)
+Texas Instruments Dev Boards | [![Texas Instruments Dev Boards](https://github.com/TexasInstruments/tensorflow-lite-micro-examples/actions/workflows/ci.yml/badge.svg?event=status)](https://github.com/TexasInstruments/tensorflow-lite-micro-examples/actions/workflows/ci.yml)
+
+
+## Community Supported Kernels and Unit Tests
+This is a list of targets that have optimized kernel implementations and/or run
+the TFLM unit tests using software emulation or instruction set simulators.
+
+Build Type      |    Status     |
+-----------     | --------------|
+Cortex-M        | [![Cortex-M](https://github.com/tensorflow/tflite-micro/actions/workflows/cortex_m.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/cortex_m.yml) |
+Hexagon         | [![Hexagon](https://github.com/tensorflow/tflite-micro/actions/workflows/run_hexagon.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/run_hexagon.yml) |
+RISC-V          | [![RISC-V](https://github.com/tensorflow/tflite-micro/actions/workflows/riscv.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/riscv.yml) |
+Xtensa          | [![Xtensa](https://github.com/tensorflow/tflite-micro/actions/workflows/run_xtensa.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/run_xtensa.yml) |
+Generate Integration Test          | [![Generate Integration Test](https://github.com/tensorflow/tflite-micro/actions/workflows/generate_integration_tests.yml/badge.svg)](https://github.com/tensorflow/tflite-micro/actions/workflows/generate_integration_tests.yml) |
+
+
+# Contributing
+See our [contribution documentation](CONTRIBUTING.md).
+
+# Getting Help
+
+A [Github issue](https://github.com/tensorflow/tflite-micro/issues/new/choose)
+should be the primary method of getting in touch with the TensorFlow Lite Micro
+(TFLM) team.
+
+The following resources may also be useful:
+
+1.  SIG Micro [email group](https://groups.google.com/a/tensorflow.org/g/micro)
+    and
+    [monthly meetings](http://doc/1YHq9rmhrOUdcZnrEnVCWvd87s2wQbq4z17HbeRl-DBc).
+
+1.  SIG Micro [gitter chat room](https://gitter.im/tensorflow/sig-micro).
+
+1. For questions that are not specific to TFLM, please consult the broader TensorFlow project, e.g.:
+   * Create a topic on the [TensorFlow Discourse forum](https://discuss.tensorflow.org)
+   * Send an email to the [TensorFlow Lite mailing list](https://groups.google.com/a/tensorflow.org/g/tflite)
+   * Create a [TensorFlow issue](https://github.com/tensorflow/tensorflow/issues/new/choose)
+   * Create a [Model Optimization Toolkit](https://github.com/tensorflow/model-optimization) issue
+
+# Additional Documentation
+
+ * [Continuous Integration](docs/continuous_integration.md)
+ * [Benchmarks](tensorflow/lite/micro/benchmarks/README.md)
+ * [Profiling](tensorflow/lite/micro/docs/profiling.md)
+ * [Memory Management](tensorflow/lite/micro/docs/memory_management.md)
+ * [Logging](tensorflow/lite/micro/docs/logging.md)
+ * [Porting Reference Kernels from TfLite to TFLM](tensorflow/lite/micro/docs/porting_reference_ops.md)
+ * [Optimized Kernel Implementations](tensorflow/lite/micro/docs/optimized_kernel_implementations.md)
+ * [New Platform Support](tensorflow/lite/micro/docs/new_platform_support.md)
+ * Platform/IP support
+   * [Arm IP support](tensorflow/lite/micro/docs/arm.md)
+ * [Software Emulation with Renode](tensorflow/lite/micro/docs/renode.md)
+ * [Software Emulation with QEMU](tensorflow/lite/micro/docs/qemu.md)
+ * [Python Dev Guide](docs/python.md)
+ * [Automatically Generated Files](docs/automatically_generated_files.md)
+ * [Python Interpreter Guide](python/tflite_micro/README.md)
+
+# RFCs
+
+1. [Pre-allocated tensors](tensorflow/lite/micro/docs/rfc/001_preallocated_tensors.md)
+1. [TensorFlow Lite for Microcontrollers Port of 16x8 Quantized Operators](tensorflow/lite/micro/docs/rfc/002_16x8_quantization_port.md)
