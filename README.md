@@ -155,7 +155,7 @@ RISCV_EXTRA_CFLAGS += -D__riscv_vector  # comment out to disable the handwritten
 Toolchain setup, build scripts, measurement methodology, and the benchmark results
 live in the companion repository, which pins this repository as a submodule:
 
-**TODO: RUNNER REPO URL**
+**https://github.com/iti-luebeck/k230-tflmicro-runner**
 
 ## Modifications to upstream
 
