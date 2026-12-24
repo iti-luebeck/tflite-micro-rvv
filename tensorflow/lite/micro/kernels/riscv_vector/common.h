@@ -17,13 +17,76 @@ limitations under the License.
 This file was modified from the reference TFLite Micro kernel helpers:
 reimplemented using RISC-V Vector (RVV) intrinsics.
 ==============================================================================*/
+#ifndef TENSORFLOW_LITE_MICRO_KERNELS_RISCV_VECTOR_COMMON_H_
+#define TENSORFLOW_LITE_MICRO_KERNELS_RISCV_VECTOR_COMMON_H_
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <riscv_vector.h>
 
 namespace tflite {
 #if defined(__riscv_vector)
+
+namespace detail {
+
+inline vint32m4_t VectorizedMultiplyByQuantizedMultiplierImpl(
+    vint32m4_t v_input, vint32m4_t v_mul, vint32m4_t v_shift, size_t vl) {
+#if TFLITE_SINGLE_ROUNDING
+  // Matches tflite::MultiplyByQuantizedMultiplier single-rounding path.
+  vint32m4_t v_total_shift = __riscv_vrsub_vx_i32m4(v_shift, 31, vl);
+  vint64m8_t v_product = __riscv_vwmul_vv_i64m8(v_input, v_mul, vl);
+
+  vbool8_t m_pos_ts = __riscv_vmsgt_vx_i32m4_b8(v_total_shift, 0, vl);
+  vuint64m8_t v_ts_u64 = __riscv_vzext_vf2_u64m8(
+      __riscv_vreinterpret_v_i32m4_u32m4(
+          __riscv_vmax_vx_i32m4(v_total_shift, 1, vl)),
+      vl);
+  vuint64m8_t v_round_shift = __riscv_vsub_vx_u64m8(v_ts_u64, 1, vl);
+  vint64m8_t v_round = __riscv_vreinterpret_v_u64m8_i64m8(
+      __riscv_vsll_vv_u64m8(__riscv_vmv_v_x_u64m8(1, vl), v_round_shift, vl));
+  vint64m8_t v_rounded = __riscv_vsra_vv_i64m8(
+      __riscv_vadd_vv_i64m8(v_product, v_round, vl), v_ts_u64, vl);
+
+  vint64m8_t v_min64 =
+      __riscv_vmv_v_x_i64m8(std::numeric_limits<int32_t>::min(), vl);
+  vint64m8_t v_max64 =
+      __riscv_vmv_v_x_i64m8(std::numeric_limits<int32_t>::max(), vl);
+  v_rounded = __riscv_vmax_vv_i64m8(v_rounded, v_min64, vl);
+  v_rounded = __riscv_vmin_vv_i64m8(v_rounded, v_max64, vl);
+
+  vint32m4_t v_res = __riscv_vnsra_wx_i32m4(v_rounded, 0, vl);
+  vint32m4_t v_raw = __riscv_vnsra_wx_i32m4(v_product, 0, vl);
+  return __riscv_vmerge_vvm_i32m4(v_raw, v_res, m_pos_ts, vl);
+#else
+  // Matches tflite::MultiplyByQuantizedMultiplier double-rounding path:
+  // RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(x << left, qm), right).
+  vuint32m4_t v_left = __riscv_vreinterpret_v_i32m4_u32m4(
+      __riscv_vmax_vx_i32m4(v_shift, 0, vl));
+  vuint32m4_t v_right = __riscv_vreinterpret_v_i32m4_u32m4(
+      __riscv_vmax_vx_i32m4(__riscv_vneg_v_i32m4(v_shift, vl), 0, vl));
+
+  vint32m4_t v_x = __riscv_vsll_vv_i32m4(v_input, v_left, vl);
+  vint32m4_t v_highmul =
+      __riscv_vsmul_vv_i32m4(v_x, v_mul, __RISCV_VXRM_RNU, vl);
+
+  vuint32m4_t v_mask_u = __riscv_vsub_vx_u32m4(
+      __riscv_vsll_vv_u32m4(__riscv_vmv_v_x_u32m4(1, vl), v_right, vl), 1, vl);
+  vint32m4_t v_mask = __riscv_vreinterpret_v_u32m4_i32m4(v_mask_u);
+  vint32m4_t v_rem = __riscv_vand_vv_i32m4(v_highmul, v_mask, vl);
+  vint32m4_t v_thresh = __riscv_vreinterpret_v_u32m4_i32m4(
+      __riscv_vsrl_vx_u32m4(v_mask_u, 1, vl));
+  vbool8_t m_neg = __riscv_vmslt_vx_i32m4_b8(v_highmul, 0, vl);
+  v_thresh = __riscv_vadd_vx_i32m4_mu(m_neg, v_thresh, v_thresh, 1, vl);
+  vbool8_t m_round_up = __riscv_vmsgt_vv_i32m4_b8(v_rem, v_thresh, vl);
+
+  vint32m4_t v_shifted = __riscv_vsra_vv_i32m4(v_highmul, v_right, vl);
+  return __riscv_vadd_vx_i32m4_mu(m_round_up, v_shifted, v_shifted, 1, vl);
+#endif
+}
+
+}  // namespace detail
 
 inline void VectorizedMultiplyByQuantizedMultiplier(
     vint32m4_t v_input,
@@ -31,52 +94,10 @@ inline void VectorizedMultiplyByQuantizedMultiplier(
     size_t     vl,
     const int32_t* quantized_multiplier,
     const int32_t* shift) {
-  
-  static const int kMaxVL = 16;
-  alignas(32) int32_t total_shift_vals[kMaxVL];
-  alignas(32) int64_t product_vals[kMaxVL];
-  alignas(32) int32_t result_vals[kMaxVL];
-  
-  // Load multipliers and shifts
   vint32m4_t v_mul = __riscv_vle32_v_i32m4(quantized_multiplier, vl);
   vint32m4_t v_shift = __riscv_vle32_v_i32m4(shift, vl);
-
-  // Calculate total_shift = 31 - shift
-  vint32m4_t v_const31 = __riscv_vmv_v_x_i32m4(31, vl);
-  vint32m4_t v_total_shift = __riscv_vsub_vv_i32m4(v_const31, v_shift, vl);
-
-  // Widen to 64-bit and multiply
-  vint64m8_t v_in64 = __riscv_vwcvt_x_x_v_i64m8(v_input, vl);
-  vint64m8_t v_mul64 = __riscv_vwcvt_x_x_v_i64m8(v_mul, vl);
-  vint64m8_t v_product = __riscv_vmul_vv_i64m8(v_in64, v_mul64, vl);
-
-  // Store intermediate results in arrays for scalar processing
-  __riscv_vse32_v_i32m4(total_shift_vals, v_total_shift, vl);
-  __riscv_vse64_v_i64m8(product_vals, v_product, vl);
-
-  // Process each element with scalar code
-  for (size_t i = 0; i < vl; ++i) {
-    int32_t ts = total_shift_vals[i];
-    int64_t prod = product_vals[i];
-    if (ts <= 0) {
-      result_vals[i] = static_cast<int32_t>(prod);
-    } else {
-      int64_t round = int64_t(1) << (ts - 1);
-      int64_t res = (prod + round) >> ts;
-      
-      if (res > std::numeric_limits<int32_t>::max()) {
-        res = std::numeric_limits<int32_t>::max();
-      }
-      else if (res < std::numeric_limits<int32_t>::min()) {
-        res = std::numeric_limits<int32_t>::min();
-      }
-      
-      result_vals[i] = static_cast<int32_t>(res);
-    }
-  }
-
-  // Load results back into vector register
-  *v_output = __riscv_vle32_v_i32m4(result_vals, vl);
+  *v_output = detail::VectorizedMultiplyByQuantizedMultiplierImpl(
+      v_input, v_mul, v_shift, vl);
 }
 
 inline void VectorizedMultiplyByQuantizedMultiplierSmallerThanOneExp(
@@ -85,17 +106,10 @@ inline void VectorizedMultiplyByQuantizedMultiplierSmallerThanOneExp(
     size_t     vl,
     int32_t    quantized_multiplier,
     int        shift) {
-  
-  alignas(32) int32_t mul[16];
-  alignas(32) int32_t sh[16];
-  
-  for (size_t i = 0; i < vl; ++i) {
-    mul[i] = quantized_multiplier;
-    sh[i] = shift;
-  }
-  
-  // Every channel has the same multiplier and shift
-  VectorizedMultiplyByQuantizedMultiplier(v_input, v_output, vl, mul, sh);
+  vint32m4_t v_mul = __riscv_vmv_v_x_i32m4(quantized_multiplier, vl);
+  vint32m4_t v_shift = __riscv_vmv_v_x_i32m4(shift, vl);
+  *v_output = detail::VectorizedMultiplyByQuantizedMultiplierImpl(
+      v_input, v_mul, v_shift, vl);
 }
 
 inline void VectorizedMultiplyByQuantizedMultiplierSmallerThanOneExp(
@@ -104,11 +118,10 @@ inline void VectorizedMultiplyByQuantizedMultiplierSmallerThanOneExp(
     size_t          vl,
     const int32_t  *quantized_multiplier,
     const int32_t  *shift) {
-  
-  // This call directly loads values into the kernel
-  // Every channel has its own multiplier and shift
   VectorizedMultiplyByQuantizedMultiplier(v_input, v_output, vl,
-                                         quantized_multiplier, shift);
+                                          quantized_multiplier, shift);
 }
 #endif  // __riscv_vector
 }  // namespace tflite
+
+#endif  // TENSORFLOW_LITE_MICRO_KERNELS_RISCV_VECTOR_COMMON_H_
